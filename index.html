@@ -82,6 +82,11 @@ tr.sexrow td{background:var(--panel);font-weight:700;font-size:14px}
 .rtab td.v{text-align:right;font-weight:700}
 .dlbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:10px;padding:12px 16px;margin-bottom:16px}
 .dlbar>div{flex:1 1 260px}
+.dlbar button{white-space:normal;text-align:center;padding:8px 16px}
+.efilter{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) auto;gap:4px 14px;max-width:900px;margin-bottom:10px}.efilter label{margin-top:0}
+@media(max-width:700px){.efilter{grid-template-columns:minmax(0,1fr)}}
+.rpick{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 14px;max-width:760px;margin-bottom:12px}.rpick label{margin-top:0}
+.rhead{margin:4px 0 12px}.rhead h2{font-size:24px;margin-bottom:2px}
 .two.halves{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 @media(max-width:820px){.two.halves{grid-template-columns:minmax(0,1fr)}}
 .copyrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
@@ -125,7 +130,7 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 .gc{text-align:center;font-weight:700;font-variant-numeric:tabular-nums;min-width:3.2em}
 .gc.no,.gkey.no{background:color-mix(in srgb,var(--red) 16%,var(--bg));color:var(--red)}
 .gkey{display:inline-block;padding:0 6px;border-radius:4px;font-weight:700}
-@media(max-width:600px){.hx .hide{display:none}}
+@media(max-width:600px){.hx .hide{display:none}.hx table,.hx tbody{display:block}.hx tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;border-bottom:1px solid var(--line);padding:6px 0}.hx td{border:0;padding:2px 0}.hx td:first-child{flex:1 1 100%}.hx td.num{text-align:left}.hx td:last-child{margin-left:auto}.hx tr.missrow{padding:0}.hx tr.missrow td{flex:1 1 100%;padding:4px 10px 10px}.hx table.grid{display:table}.hx table.grid tbody{display:table-row-group}.hx table.grid tr{display:table-row}.hx table.grid td,.hx table.grid th{padding:5px 8px;border-bottom:1px solid var(--line)}}
 @media(max-width:700px){.res{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}.sheetwrap{position:static}.sync{margin-left:0;width:100%}}
 @media(max-width:600px){.sync button{padding:0 11px;font-size:14px}nav button{padding:0 8px;font-size:15px}header{gap:4px 16px}h1{font-size:24px}table{font-size:14px}th,td{padding:6px 4px}}
@@ -137,6 +142,7 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 <h1>Answer Sheet Checker</h1>
 <nav aria-label="Sections">
 <button type="button" data-v="home" aria-current="page">Home</button>
+<button type="button" data-v="exams">Exams</button>
 <button type="button" data-v="learners">Learners</button>
 <button type="button" data-v="sheets">Answer sheets</button>
 <button type="button" data-v="scan">Scan</button>
@@ -155,7 +161,7 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 <button type="button" class="feat" data-go="scan"><span class="n">3</span><b>Scan</b><span class="d">Pick the exam, set the answer key, then take a photo of each sheet. Scores save right away.</span></button>
 <button type="button" class="feat" data-go="results"><span class="n">4</span><b>Results</b><span class="d">See the mean, MPS and item analysis, and copy scores straight into your E-Class Record.</span></button>
 </div>
-<h2>Your exams</h2>
+<h2>Recent exams</h2>
 <div id="homeEx" class="hx"></div>
 <div class="box" id="ioBox" style="margin-top:22px;max-width:760px">
 <h2>Backup &amp; transfer</h2>
@@ -167,6 +173,11 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 </div>
 <p class="credit">Developed by<br><b>Mr. Michael Carl S. Divinaflor</b><br>Teacher - III<br>Lawang Bato Elementary School<br>Valenzuela City</p>
 <p class="privacy">Your learners, keys and scores are saved only in this browser. Photos are read on this device and never uploaded. Use Backup &amp; transfer above to keep a copy or move it to another device.</p>
+</section>
+<section class="view" id="v-exams">
+<div class="efilter"><div><label for="eFind">Search exams</label><input id="eFind" type="search" placeholder="Exam name, subject or section" autocomplete="off"></div><div><label for="eCls">Section</label><select id="eCls"></select></div><div class="btns" style="align-self:end;margin:0"><button type="button" class="ghost" id="eNew">+ New exam</button></div></div>
+<p class="note" id="eCount" style="margin:0 0 4px"></p>
+<div id="exList" class="hx"></div>
 </section>
 <section class="view" id="v-learners">
 <div class="two">
@@ -282,7 +293,7 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 </div>
 </section>
 <section class="view" id="v-results">
-<div class="chips" id="rChips"></div>
+<div class="rpick" id="rChips"></div>
 <div id="rBody"></div>
 </section>
 </main>
@@ -713,7 +724,9 @@ function xlsx(sheets){const X=v=>String(v).replace(/[&<>"]/g,c=>({"&":"&amp;","<
   return zipStore(files)}
 function renderResults(){
   const xs=[...S.exams.values()].sort((a,b)=>(b.at||0)-(a.at||0));if(!curR||!S.exams.has(curR))curR=curX&&S.exams.has(curX)?curX:xs[0]?.id||null;
-  $("rChips").innerHTML=xs.map(x=>`<button type="button" data-x="${esc(x.id)}" aria-pressed="${x.id==curR}">${esc(xLabel(x))}</button>`).join("");
+  {const cur=S.exams.get(curR),ck=x=>S.classes.has(x.cls)?x.cls:"",cls=[...new Set(xs.map(ck))].sort((a,b)=>(a?clsName(S.classes.get(a)):"~").localeCompare(b?clsName(S.classes.get(b)):"~",undefined,{numeric:true}));
+   const rc=cur?ck(cur):cls[0],inC=xs.filter(x=>ck(x)==rc);
+   $("rChips").innerHTML=xs.length?`<div><label for="rCls">Section</label><select id="rCls">${cls.map(k=>`<option value="${esc(k)}"${k==rc?" selected":""}>${k?esc(clsName(S.classes.get(k))):"No class"} (${xs.filter(x=>ck(x)==k).length})</option>`).join("")}</select></div><div><label for="rEx">Exam</label><select id="rEx">${inC.map(x=>`<option value="${esc(x.id)}"${x.id==curR?" selected":""}>${esc(x.name||x.title)}</option>`).join("")}</select></div>`:""}
   const x=S.exams.get(curR);if(!x){$("rBody").innerHTML=`<div class="empty">No exams yet. Scan some sheets first.</div>`;return}
   const ls=learnersFor(x),rs=new Map([...S.results.values()].filter(r=>r.exam==x.id).map(r=>[r.learner,r])),hps=keyed(x)||x.items;
   const sc=ls.filter(l=>rs.has(l.id)).map(l=>scoreOf(rs.get(l.id).answers,x.key)),n=sc.length,mean=n?sc.reduce((a,b)=>a+b,0)/n:0,sd=n?Math.sqrt(sc.reduce((a,b)=>a+(b-mean)**2,0)/n):0;
@@ -723,7 +736,9 @@ function renderResults(){
   const freq=Array(51).fill(0);sc.forEach(v=>{if(v>=0&&v<=50)freq[v]++});
   copies={m:Array.from({length:50},(_,i)=>male[i]?val(male[i]):"").join("\n"),f:Array.from({length:50},(_,i)=>fem[i]?val(fem[i]):"").join("\n"),s:Array.from({length:51},(_,i)=>String(freq[50-i])).join("\n"),i:cnt.join("\n")};
   const row=l=>{const r=rs.get(l.id);return`<tr><td class="num">${esc(l.lid)}</td><td>${esc(l.name)}</td><td class="num">${r?`<b>${scoreOf(r.answers,x.key)}</b>`:`<span class="note">not scanned</span>`}</td><td class="num">${r?Math.round(scoreOf(r.answers,x.key)/hps*100)+"%":""}</td></tr>`};
-  $("rBody").innerHTML=`<div class="dlbar"><div><b>Download Excel</b><span class="note"> One file for this exam with 4 sheets: Scores, ECR, SOLVER and Item analysis. Open it and copy the columns into your DepEd files.</span></div><button type="button" id="xlsGo">Download Excel (.xlsx)</button></div>
+  const cO=S.classes.get(x.cls),secName=cO?cO.section:(x.hd?.cls||""),subj=x.subject||x.hd?.subject||"",today=new Date().toISOString().slice(0,10);
+  $("rBody").innerHTML=`<div class="rhead"><h2>${esc(x.name||x.title)}</h2><p class="note" style="margin:0">${[subj,cO?clsName(cO):x.hd?.cls,cO?.sy?"SY "+cO.sy:"",x.items+" items"].filter(Boolean).map(esc).join(" · ")}</p></div>
+    <div class="dlbar"><div><b>Download Excel for this exam</b><span class="note"> 4 sheets: Scores, ECR, SOLVER and Item analysis. The file name and every sheet say which exam and section it is.</span></div><button type="button" id="xlsGo">Download Excel: ${esc(x.name||x.title)}${secName?" – "+esc(secName):""}</button></div>
     <div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:10px;margin-bottom:16px">
     ${[["Scanned",`${n} / ${ls.length}`],["Mean",n?mean.toFixed(2):"–"],["MPS",n?(mean/hps*100).toFixed(2):"–"],["SD",n?sd.toFixed(2):"–"],["Highest · lowest",n?`${Math.max(...sc)} · ${Math.min(...sc)}`:"–"]].map(([a,b])=>`<div style="border-bottom:1px solid var(--line);padding:4px 0"><div class="stat">${b}</div><span class="note">${a}</span></div>`).join("")}</div>
     ${keyed(x)<x.items?`<p class="warn">The answer key has ${x.items-keyed(x)} items unset. Scores count only the items with a key.</p>`:""}
@@ -740,7 +755,7 @@ function renderResults(){
     <div class="box"><b>Item analysis sheet</b><p class="note where">Type ${n} in B4 (test takers), then paste at C6.</p><div class="btns"><button type="button" data-cp="i">Copy correct per item</button></div></div>
     </div>`;
   const fname=ext=>`${(x.name||x.title).replace(/[^\w\- ]+/g,"").trim()} ${(S.classes.get(x.cls)?clsName(S.classes.get(x.cls)):x.hd?.cls||"").replace(/[^\w\- ]+/g," ").trim()}.${ext}`.replace(/\s+/g," ");
-  $("xlsGo").onclick=()=>{const B=v=>({v,b:1}),title=`${x.name||x.title}${S.classes.get(x.cls)?" · "+clsName(S.classes.get(x.cls)):""}`;
+  $("xlsGo").onclick=()=>{const B=v=>({v,b:1}),title=[x.name||x.title,subj,cO?clsName(cO):x.hd?.cls,cO?.sy?"SY "+cO.sy:"","exported "+today].filter(Boolean).join(" · ");
     const pct=l=>{const r=rs.get(l.id);return r?Math.round(scoreOf(r.answers,x.key)/hps*10000)/100:""};
     const scoreN=l=>{const r=rs.get(l.id);return r?scoreOf(r.answers,x.key):""};
     const head=["ID","Name","Sex","Score","Out of","%",...Array.from({length:x.items},(_,i)=>"Q"+(i+1))].map(B);
@@ -749,13 +764,13 @@ function renderResults(){
     const ecr={name:"ECR",freeze:5,widths:[5,32,8,3,5,32,8],rows:[[B(title)],["Highest possible score (row 15 of the exam column):",hps],["Copy the Score column. Male goes to row 18, female to row 69. Blank = not scanned."],[],[B("No."),B("Male"),B("Score"),"",B("No."),B("Female"),B("Score")],...Array.from({length:50},(_,i)=>[i+1,male[i]?.name||"",male[i]?scoreN(male[i]):"","",i+1,fem[i]?.name||"",fem[i]?scoreN(fem[i]):""])]};
     const solver={name:"SOLVER",freeze:4,widths:[8,8],rows:[[B(title)],["Copy column B (f) into the section's f column at row 15, score 50 at the top."],[],[B("Score"),B("f")],...Array.from({length:51},(_,i)=>[50-i,freq[50-i]]),[],[B("N"),n],[B("Mean"),n?Math.round(mean*100)/100:""],[B("MPS"),n?Math.round(mean/hps*10000)/100:""],[B("SD"),n?Math.round(sd*100)/100:""]]};
     const items={name:"Item analysis",freeze:5,widths:[7,6,10,8,10],rows:[[B(title)],[B("Test takers (B4)"),n],["Copy column C (number correct) and paste at C6."],[],[B("Item"),B("Key"),B("Correct"),B("%"),B("Mastery")],...cnt.map((c,i)=>[i+1,x.key[i]>=0?LETS[x.key[i]]:"",c,n?Math.round(c/n*100):"",n?band(c/n):""])]};
-    saveFile(fname("xlsx"),xlsx([scores,ecr,solver,items]))};
+    saveFile([subj,secName,x.name||x.title,today].filter(Boolean).map(v=>String(v).replace(/[\\/:*?"<>|]+/g," ").trim()).join(" - ").replace(/\s+/g," ")+".xlsx",xlsx([scores,ecr,solver,items]))};
   $("csvGo").onclick=()=>{const q=v=>/[",\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v;const head=["ID","Name","Sex","Score","Out of",...Array.from({length:x.items},(_,i)=>"Q"+(i+1))];
     const lines=[head.join(",")].concat(ls.map(l=>{const r=rs.get(l.id);return[l.lid,q(l.name),l.sex,r?scoreOf(r.answers,x.key):"",hps,...Array.from({length:x.items},(_,i)=>r&&r.answers[i]>=0?LETS[r.answers[i]]:"")].join(",")}));
     saveFile(`${(x.name||x.title).replace(/[^\w\- ]+/g,"").trim()} ${x.hd?.cls?x.hd.cls.replace(/[^\w\- ]+/g,"").trim():""} scores.csv`.replace(/\s+/g," "),new Blob([lines.join("\n")],{type:"text/csv"}))};
 }
 let copies={};
-$("rChips").addEventListener("click",e=>{const b=e.target.closest("button[data-x]");if(b){curR=b.dataset.x;render()}});
+$("rChips").addEventListener("change",e=>{if(e.target.id=="rEx"){curR=e.target.value;render()}else if(e.target.id=="rCls"){const k=e.target.value;curR=[...S.exams.values()].filter(x=>(S.classes.has(x.cls)?x.cls:"")==k).sort((a,b)=>(b.at||0)-(a.at||0))[0]?.id||curR;render()}});
 $("rBody").addEventListener("click",async e=>{const b=e.target.closest("button[data-cp]");if(!b)return;const t=copies[b.dataset.cp];
   try{await navigator.clipboard.writeText(t);toast("Copied")}catch(err){const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");toast("Copied")}catch(e2){toast("Copy blocked by this browser")}ta.remove()}});
 
@@ -782,24 +797,42 @@ function renderHome(){
   const h=new Date().getHours();$("hello").textContent=(h<12?"Good morning":h<18?"Good afternoon":"Good evening")+", teacher!";
   const xs=[...S.exams.values()];
   if(!xs.length){$("homeEx").innerHTML=`<div class="empty">No exams yet. ${S.classes.size?"Print an answer sheet, or make a new exam on the Scan tab.":"Start by adding a class on the Learners tab."}</div>`;return}
+  const recent=[...xs].sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,5);
+  $("homeEx").innerHTML=`<p class="note" style="margin:0">Most recent ${recent.length} of ${xs.length}.</p>`+examListHtml(recent,false)+(xs.length>recent.length?`<div class="btns"><button type="button" class="ghost" data-go="exams">See all ${xs.length} exams</button></div>`:`<div class="btns"><button type="button" class="ghost" data-go="exams">Open the Exams tab</button></div>`);
+}
+function examListHtml(xs,full){
   const groups=new Map();for(const x of xs){const k=S.classes.has(x.cls)?x.cls:"";if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x)}
   const order=[...groups.keys()].sort((a,b)=>(a?clsName(S.classes.get(a)):"~").localeCompare(b?clsName(S.classes.get(b)):"~",undefined,{numeric:true}));
   const rsBy=new Map();for(const r of S.results.values()){if(!rsBy.has(r.exam))rsBy.set(r.exam,[]);rsBy.get(r.exam).push(r)}
-  $("homeEx").innerHTML=order.map(k=>{const c=S.classes.get(k),n=k?[...S.learners.values()].filter(l=>l.cls==k).length:0;
-    const rows=groups.get(k).sort((a,b)=>(b.at||0)-(a.at||0)).map(x=>{const rs=rsBy.get(x.id)||[],hps=keyed(x),avg=rs.length&&hps?rs.reduce((s,r)=>s+scoreOf(r.answers,x.key),0)/rs.length:null;
-      return`<tr><td><b>${esc(x.name||x.title)}</b>${hps<x.items?`<br><span class="note">${hps?`Key: ${hps} of ${x.items} items set`:"No answer key yet"}</span>`:""}</td><td class="num hide">${x.items} items</td><td class="num">${rs.length}${n?" / "+n:""} scanned${(()=>{const st=statusOf(x);return st.missing.length?`<br><button type="button" class="badge" data-miss="${esc(x.id)}" aria-expanded="${homeOpen.has("m"+x.id)}">${st.missing.length} missing</button>`:n?`<br><span class="okc" style="font-size:13px;font-weight:700">All accounted for</span>`:""})()}</td><td class="num hide">${avg==null?"–":"avg "+avg.toFixed(1)}</td><td><div class="btns"><button type="button" data-hs="${esc(x.id)}">Scan</button><button type="button" class="ghost" data-hr="${esc(x.id)}">Results</button></div></td></tr>${homeOpen.has("m"+x.id)?`<tr class="missrow"><td colspan="5">${missingHtml(x)}</td></tr>`:""}`}).join("");
-    return`<div class="hcls"><h3>${k?esc(clsName(c)):"No class"}${c?.sy?` <span class="note">SY ${esc(c.sy)}</span>`:""}</h3>${k?`<button type="button" class="ghost" data-grid="${esc(k)}" aria-expanded="${homeOpen.has("g"+k)}">${homeOpen.has("g"+k)?"Hide checklist":"Class checklist"}</button>`:""}</div>${homeOpen.has("g"+k)?gridHtml(k,groups.get(k)):""}<div class="scroll"><table><tbody>${rows}</tbody></table></div>`}).join("");
+  return order.map(k=>{const c=S.classes.get(k),n=k?[...S.learners.values()].filter(l=>l.cls==k).length:0;
+    const rows=groups.get(k).sort((a,b)=>(b.at||0)-(a.at||0)).map(x=>{const rs=rsBy.get(x.id)||[],hps=keyed(x),avg=rs.length&&hps?rs.reduce((s,r)=>s+scoreOf(r.answers,x.key),0)/rs.length:null,subj=x.subject||x.hd?.subject||"";
+      return`<tr><td><b>${esc(x.name||x.title)}</b>${subj?` <span class="note">${esc(subj)}</span>`:""}${hps<x.items?`<br><span class="note">${hps?`Key: ${hps} of ${x.items} items set`:"No answer key yet"}</span>`:""}</td><td class="num hide">${x.items} items</td><td class="num">${rs.length}${n?" / "+n:""} scanned${(()=>{const st=statusOf(x);return st.missing.length?`<br><button type="button" class="badge" data-miss="${esc(x.id)}" aria-expanded="${homeOpen.has("m"+x.id)}">${st.missing.length} missing</button>`:n?`<br><span class="okc" style="font-size:13px;font-weight:700">All accounted for</span>`:""})()}</td><td class="num hide">${avg==null?"–":"avg "+avg.toFixed(1)}</td><td><div class="btns"><button type="button" data-hs="${esc(x.id)}">Scan</button><button type="button" class="ghost" data-hr="${esc(x.id)}">Results</button>${full?`<button type="button" class="ghost" data-hx="${esc(x.id)}" title="Download Excel">Excel</button>`:""}</div></td></tr>${homeOpen.has("m"+x.id)?`<tr class="missrow"><td colspan="5">${missingHtml(x)}</td></tr>`:""}`}).join("");
+    return`<div class="hcls"><h3>${k?esc(clsName(c)):"No class"}${c?.sy?` <span class="note">SY ${esc(c.sy)}</span>`:""}</h3>${k&&full?`<button type="button" class="ghost" data-grid="${esc(k)}" aria-expanded="${homeOpen.has("g"+k)}">${homeOpen.has("g"+k)?"Hide checklist":"Class checklist"}</button>`:""}</div>${full&&homeOpen.has("g"+k)?gridHtml(k,[...S.exams.values()].filter(x=>x.cls==k)):""}<div class="scroll"><table><tbody>${rows}</tbody></table></div>`}).join("");
 }
+let eCls="";
+function renderExams(){const xs=[...S.exams.values()],ck=x=>S.classes.has(x.cls)?x.cls:"";
+  const cls=[...new Set([...S.classes.keys(),...xs.map(ck)])].sort((a,b)=>(a?clsName(S.classes.get(a)):"~").localeCompare(b?clsName(S.classes.get(b)):"~",undefined,{numeric:true}));
+  if(eCls&&!cls.includes(eCls))eCls="";
+  $("eCls").innerHTML=`<option value="">All sections (${xs.length})</option>`+cls.map(k=>`<option value="${esc(k)}"${k==eCls?" selected":""}>${k?esc(clsName(S.classes.get(k))):"No class"} (${xs.filter(x=>ck(x)==k).length})</option>`).join("");
+  const q=$("eFind").value.trim().toLowerCase();
+  const shown=xs.filter(x=>(!eCls||ck(x)==eCls)&&(!q||[x.name,x.title,x.subject,x.hd?.subject,S.classes.get(x.cls)?clsName(S.classes.get(x.cls)):x.hd?.cls].join(" ").toLowerCase().includes(q)));
+  $("eCount").textContent=xs.length?`Showing ${shown.length} of ${xs.length} exams.`:"";
+  $("exList").innerHTML=!xs.length?`<div class="empty">No exams yet. Tap + New exam, or download answer sheets on the Answer sheets tab.</div>`:shown.length?examListHtml(shown,true):`<div class="empty">No exams match.</div>`;
+}
+$("eFind").addEventListener("input",renderExams);$("eCls").addEventListener("change",e=>{eCls=e.target.value;renderExams()});
+$("eNew").addEventListener("click",()=>{go("scan");$("xNew").click()});
 const go=v=>{document.querySelector(`nav button[data-v="${v}"]`)?.click();window.scrollTo(0,0)};
-$("v-home").addEventListener("click",e=>{const f=e.target.closest("[data-go]");if(f){go(f.dataset.go);return}
-  const t=e.target.closest("[data-miss],[data-grid]");if(t){const k=t.dataset.miss?"m"+t.dataset.miss:"g"+t.dataset.grid;homeOpen.has(k)?homeOpen.delete(k):homeOpen.add(k);renderHome();return}
+const listClick=e=>{const f=e.target.closest("[data-go]");if(f){go(f.dataset.go);return}
+  const t=e.target.closest("[data-miss],[data-grid]");if(t){const k=t.dataset.miss?"m"+t.dataset.miss:"g"+t.dataset.grid;homeOpen.has(k)?homeOpen.delete(k):homeOpen.add(k);renderHome();renderExams();return}
+  const xl=e.target.closest("[data-hx]");if(xl){curR=xl.dataset.hx;renderResults();$("xlsGo")?.click();return}
   const s=e.target.closest("[data-hs]");if(s){curX=s.dataset.hs;$("scanOut").innerHTML="";render();go("scan");return}
-  const r=e.target.closest("[data-hr]");if(r){curR=r.dataset.hr;render();go("results")}});
+  const r=e.target.closest("[data-hr]");if(r){curR=r.dataset.hr;render();go("results")}};
+$("v-home").addEventListener("click",listClick);$("v-exams").addEventListener("click",listClick);
 const themeNow=()=>document.documentElement.dataset.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
 const themeLabel=()=>{const d=themeNow()=="dark";$("themeBtn").textContent=d?"Day mode":"Night mode";$("themeBtn").setAttribute("aria-pressed",String(d))};
 $("themeBtn").addEventListener("click",()=>{const t=themeNow()=="dark"?"light":"dark";document.documentElement.dataset.theme=t;try{localStorage.setItem("asc-theme",t)}catch(e){}themeLabel()});
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",themeLabel);themeLabel();
-function render(){renderHome();renderLearners();renderSheet();renderScan();renderResults()}
+function render(){renderHome();renderExams();renderLearners();renderSheet();renderScan();renderResults()}
 document.querySelector("nav").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;document.querySelectorAll("nav button").forEach(x=>x.removeAttribute("aria-current"));b.setAttribute("aria-current","page");document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id=="v-"+b.dataset.v));if(location.hash!=="#"+b.dataset.v)history.replaceState(null,"","#"+b.dataset.v)});
 const h0=location.hash.slice(1);if(h0)document.querySelector(`nav button[data-v="${h0}"]`)?.click();
 render();
