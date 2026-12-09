@@ -106,7 +106,7 @@ body:has(#v-home.on) .foot{display:none}
 @media(max-width:600px){.hx .hide{display:none}}
 @media(max-width:700px){.res{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}.sheetwrap{position:static}.sync{margin-left:0;width:100%}}
-@media(max-width:600px){nav button{padding:0 8px;font-size:15px}header{gap:4px 16px}h1{font-size:24px}table{font-size:14px}th,td{padding:6px 4px}}
+@media(max-width:600px){.sync button{padding:0 11px;font-size:14px}nav button{padding:0 8px;font-size:15px}header{gap:4px 16px}h1{font-size:24px}table{font-size:14px}th,td{padding:6px 4px}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 </head>
@@ -120,7 +120,7 @@ body:has(#v-home.on) .foot{display:none}
 <button type="button" data-v="scan">Scan</button>
 <button type="button" data-v="results">Results</button>
 </nav>
-<div class="sync"><span id="sync">Connecting…</span><button type="button" id="saveNow">Save</button><button type="button" class="ghost" id="themeBtn" aria-label="Switch light or dark theme">Night mode</button><button type="button" class="ghost" id="reloadNow" title="Reload the app to get the latest version">Refresh</button></div>
+<div class="sync"><span id="sync">Connecting…</span><button type="button" id="saveNow">Save</button><button type="button" class="ghost" id="ioGo">Backup</button><button type="button" class="ghost" id="themeBtn" aria-label="Switch light or dark theme">Night mode</button><button type="button" class="ghost" id="reloadNow" title="Reload the app to get the latest version">Refresh</button></div>
 </header>
 <main>
 <section class="view on" id="v-home">
@@ -135,8 +135,16 @@ body:has(#v-home.on) .foot{display:none}
 </div>
 <h2>Your exams</h2>
 <div id="homeEx" class="hx"></div>
+<div class="box" id="ioBox" style="margin-top:22px;max-width:760px">
+<h2>Backup &amp; transfer</h2>
+<p class="note">Your classes, learners, exams, answer keys and scores are saved only in this browser. Tap Export data now and then to keep a backup file. To use your data on another device, send that file there and tap Import data. Importing adds and updates; nothing newer is overwritten.</p>
+<p class="note"><b>iPhone:</b> the Home Screen icon and Safari keep separate data. Use one of them for your classes, or move data between them with Export and Import.</p>
+<div class="btns"><button type="button" id="expGo">Export data</button><button type="button" class="ghost" id="impFileBtn">Import data</button></div>
+<input type="file" id="impFile" accept=".json,application/json" hidden>
+<div id="ioMsg"></div>
+</div>
 <p class="credit">Developed by<br><b>Mr. Michael Carl S. Divinaflor</b><br>Teacher - III<br>Lawang Bato Elementary School<br>Valenzuela City</p>
-<p class="privacy">Your learners, keys and scores are saved only in this browser. Photos are read on this device and never uploaded. Use Export data on the Learners tab to keep a backup or move it to another device.</p>
+<p class="privacy">Your learners, keys and scores are saved only in this browser. Photos are read on this device and never uploaded. Use Backup &amp; transfer above to keep a copy or move it to another device.</p>
 </section>
 <section class="view" id="v-learners">
 <div class="two">
@@ -153,14 +161,6 @@ body:has(#v-home.on) .foot{display:none}
 </div>
 <p class="note">Learner IDs are numbered from here, males first, in class record order, like 301, 302 and so on.</p>
 <div class="btns"><button type="button" id="cSave">Save class</button><button type="button" class="ghost" id="cCancel" hidden>Cancel</button><button type="button" class="link danger" id="cDel" hidden>Delete class</button></div>
-</div>
-<div class="box" id="ioBox">
-<h2>Move your data</h2>
-<p class="note">Your classes and learners are saved in this browser. To use them on another device, tap Export data, send the file to that device, then tap Import data there. Importing adds and updates; nothing newer is overwritten.</p>
-<p class="note"><b>iPhone:</b> the Home Screen icon and Safari keep separate data. Use one of them for your classes, or move data between them with Export and Import.</p>
-<div class="btns"><button type="button" id="expGo">Export data</button><button type="button" class="ghost" id="impFileBtn">Import data</button></div>
-<input type="file" id="impFile" accept=".json,application/json" hidden>
-<div id="ioMsg"></div>
 </div>
 <div class="box" id="impBox">
 <h2>Paste names</h2>
@@ -445,7 +445,7 @@ loadLocal();
 (async()=>{
   let db=null,user=null,me=null;
   try{[db,user]=await Promise.all([window.claude?.use?.("db"),window.claude?.use?.("user")]);me=user?await user.id():null}catch(e){}
-  if(!db||!me){setSync("Saved in "+WHERE+". Use Export data to move it.");S.ready=true;render();return}
+  if(!db||!me){setSync("Saved in "+WHERE+". Tap Backup to copy or move it.");S.ready=true;render();return}
   const base=db.doc("data/users/"+me+"/app");S.cloud=Object.fromEntries(KINDS.map(k=>[k,base.collection(k)]));S.mode="cloud";
   const local=Object.fromEntries(KINDS.map(k=>[k,new Map(S[k])]));
   let got=0;const timer=setTimeout(()=>setSync("Can't reach your saved data yet"),10000);
@@ -710,6 +710,7 @@ $("saveNow").addEventListener("click",async()=>{
   if(!ok){toast("Could not save in this browser. Use Export data to keep a copy.");return}
   const n=k=>S[k].size;toast(`Saved: ${n("classes")} classes, ${n("learners")} learners, ${n("results")} scanned sheets`);
   if(!kept)$("ioMsg").innerHTML=`<p class="note">Saved. This browser may still clear website data it hasn't used for a while, so export a backup file now and then.</p>`});
+$("ioGo").addEventListener("click",()=>{go("home");$("ioBox").scrollIntoView({block:"center"})});
 $("reloadNow").addEventListener("click",()=>{saveLocal();const u=location.href.split("#")[0].split("?")[0];location.replace(u+"?v="+Date.now()+location.hash)});
 // ================= shell =================
 function renderHome(){
