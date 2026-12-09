@@ -200,7 +200,7 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 <div id="ioMsg"></div>
 <p class="note" id="bkLast"></p>
 </div>
-<p class="credit">Developed by<br><b>Mr. Michael Carl S. Divinaflor</b><br>Teacher - III<br>Lawang Bato Elementary School<br>Valenzuela City</p>
+<p class="credit">Developed by<br><b>Mr. Michael Carl S. Divinaflor</b><br>Teacher - III<br>Lawang Bato Elementary School<br>Valenzuela City<br><br><b>This app is free to use and NOT FOR SALE.</b></p>
 <p class="privacy">Your learners, keys and scores are saved only in this browser. Photos are read on this device and never uploaded. Use Backup &amp; transfer above to keep a copy or move it to another device.</p>
 </section>
 <section class="view" id="v-exams">
@@ -326,7 +326,7 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 <div id="rBody"></div>
 </section>
 </main>
-<footer class="foot">Developed by<br><b>Mr. Michael Carl S. Divinaflor</b><br>Teacher - III<br>Lawang Bato Elementary School<br>Valenzuela City</footer>
+<footer class="foot">Developed by<br><b>Mr. Michael Carl S. Divinaflor</b><br>Teacher - III<br>Lawang Bato Elementary School<br>Valenzuela City<br><br><b>This app is free to use and NOT FOR SALE.</b></footer>
 <div class="toast" id="toast" role="status"></div>
 <script>
 {
@@ -415,7 +415,7 @@ function sheetOps(L,h,who){
     const fill=ids&&+ids[b.d]===b.v;o.push({t:"circ",x:b.x,y:b.y,r:g.r*.92,fill,g:.3});if(!fill)o.push({t:"text",x:b.x,y:b.y+.95,s:String(b.v),sz:sm?5:5.5,g:.55,a:"m"})}
   for(const l of L.lines)o.push({t:"text",x:l.x,y:l.y+1.2,s:String(l.i),sz:sm?7:8,b:1,a:"e"});
   for(const b of L.items){o.push({t:"circ",x:b.x,y:b.y,r:g.r,g:.3});o.push({t:"text",x:b.x,y:b.y+.95,s:LET[b.c],sz:sm?5:5.5,g:.55,a:"m"})}
-  o.push({t:"text",x:L.w/2,y:L.h-L.M-1,s:`${L.n} items · ${L.ch} choices · v${L.ver}`,sz:5.5,g:.55,a:"m"});
+  o.push({t:"text",x:L.w/2,y:L.h-L.M-1,s:`${L.n} items · ${L.ch} choices · v${L.ver} · Answer Sheet Checker by Mr. Michael Carl S. Divinaflor`,sz:L.small?4.3:5,g:.55,a:"m"});
   return o;
 }
 // place cells on pages, with dashed cut lines between them
