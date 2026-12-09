@@ -27,7 +27,8 @@ nav{display:flex;flex-wrap:wrap;gap:4px}
 nav button{background:none;color:var(--ink);border:0;border-bottom:3px solid transparent;border-radius:0;padding:0 12px;min-height:46px;font-weight:600}
 nav button[aria-current=page]{border-bottom-color:var(--blue);color:var(--blue)}
 nav button small{font-weight:400;color:var(--mute);margin-left:4px}
-.sync{margin-left:auto;font-size:13px;color:var(--mute);padding-bottom:8px}
+.sync{margin-left:auto;font-size:13px;color:var(--mute);padding-bottom:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sync button{min-height:38px;padding:0 18px}
 main{padding:20px max(4vw,16px) 56px;max-width:1360px}
 .view{display:none}.view.on{display:block}
 .two{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start}
@@ -100,7 +101,7 @@ tr.sexrow td{background:var(--panel);font-weight:700;font-size:14px}
 <button type="button" data-v="scan">Scan</button>
 <button type="button" data-v="results">Results</button>
 </nav>
-<div class="sync" id="sync">Connecting…</div>
+<div class="sync"><span id="sync">Connecting…</span><button type="button" id="saveNow">Save</button></div>
 </header>
 <main>
 <section class="view on" id="v-learners">
@@ -390,7 +391,7 @@ const KINDS=["classes","learners","exams","results"];
 const LS="asc-local-v1";
 const S={classes:new Map(),learners:new Map(),exams:new Map(),results:new Map(),dead:new Map(),mode:"local",ready:false,cloud:null};
 const loadLocal=()=>{try{const j=JSON.parse(localStorage.getItem(LS)||"{}");for(const k of[...KINDS,"dead"])S[k]=new Map(Object.entries(j[k]||{}))}catch(e){}};
-const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(Object.fromEntries([...KINDS,"dead"].map(k=>[k,Object.fromEntries(S[k])]))))}catch(e){toast("This browser could not save. Export your data to keep it.")}};
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(Object.fromEntries([...KINDS,"dead"].map(k=>[k,Object.fromEntries(S[k])]))));if(S.mode=="local")setSync("All changes saved in this browser · "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}catch(e){toast("This browser could not save. Export your data to keep it.")}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 async function put(kind,obj,keepTime){if(!keepTime)obj={...obj,at:Date.now()};S[kind].set(obj.id,obj);S.dead.delete(obj.id);render();
   if(S.cloud){try{const{id,...body}=obj;await S.cloud[kind].doc(id).set(body)}catch(e){toast(e&&e.code=="quota_exceeded"?"Storage is full. Remove old classes first.":"Could not save to the cloud. Check your connection.")}}else saveLocal()}
@@ -643,6 +644,14 @@ $("rChips").addEventListener("click",e=>{const b=e.target.closest("button[data-x
 $("rBody").addEventListener("click",async e=>{const b=e.target.closest("button[data-cp]");if(!b)return;const t=copies[b.dataset.cp];
   try{await navigator.clipboard.writeText(t);toast("Copied")}catch(err){const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");toast("Copied")}catch(e2){toast("Copy blocked by this browser")}ta.remove()}});
 
+// manual save: write now, read it back to prove it, and ask the browser to keep the data
+$("saveNow").addEventListener("click",async()=>{
+  if(S.mode=="cloud"){toast("Everything is saved to your account");return}
+  saveLocal();let ok=false;try{const j=JSON.parse(localStorage.getItem(LS)||"{}");ok=KINDS.every(k=>Object.keys(j[k]||{}).length===S[k].size)}catch(e){}
+  let kept=false;try{kept=await navigator.storage?.persist?.()}catch(e){}
+  if(!ok){toast("Could not save in this browser. Use Export data to keep a copy.");return}
+  const n=k=>S[k].size;toast(`Saved: ${n("classes")} classes, ${n("learners")} learners, ${n("results")} scanned sheets`);
+  if(!kept)$("ioMsg").innerHTML=`<p class="note">Saved. This browser may still clear website data it hasn't used for a while, so export a backup file now and then.</p>`});
 // ================= shell =================
 function render(){renderLearners();renderSheet();renderScan();renderResults()}
 document.querySelector("nav").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;document.querySelectorAll("nav button").forEach(x=>x.removeAttribute("aria-current"));b.setAttribute("aria-current","page");document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id=="v-"+b.dataset.v));if(location.hash!=="#"+b.dataset.v)history.replaceState(null,"","#"+b.dataset.v)});
