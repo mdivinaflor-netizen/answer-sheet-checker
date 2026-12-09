@@ -196,7 +196,14 @@ tr.sexrow td{background:var(--panel);font-weight:700;font-size:14px}
 <h2>Exam</h2>
 <label for="xSel">Exam to check</label><select id="xSel"></select>
 <p class="note" id="xInfo"></p>
-<div class="btns"><button type="button" class="ghost" id="xNew">New exam from answer sheet settings</button><button type="button" class="link danger" id="xDel">Delete exam</button></div>
+<div class="btns"><button type="button" class="ghost" id="xNew">+ New exam</button><button type="button" class="link" id="xRen">Rename</button><button type="button" class="link danger" id="xDel">Delete exam</button></div>
+<div id="xForm" hidden style="margin-top:12px;border-top:1px solid var(--line);padding-top:4px">
+<label for="xName">Exam name</label><input id="xName" placeholder="e.g. Quiz 3, Summative Test 2">
+<label for="xCls">Class</label><select id="xCls"></select>
+<label for="xSheet">Answer sheets used</label><select id="xSheet"></select>
+<p class="note">The scanner needs the same sheet design that was printed. If you reuse one printed design for many exams, pick it here.</p>
+<div class="btns"><button type="button" id="xMake">Create exam</button><button type="button" class="ghost" id="xCancel">Cancel</button></div>
+</div>
 </div>
 <div class="box" id="keyBox">
 <h2>Answer key</h2>
@@ -522,10 +529,11 @@ function examFromSheet(){const c=S.classes.get(sh.cls);const x={paper:sh.paper,i
   const old=[...S.exams.values()].find(e=>sig(e)===sig(x));if(old)return old;const e={...x,id:uid(),key:Array(x.items).fill(-1)};put("exams",e);return e}
 const scoreOf=(ans,key)=>ans.reduce((s,a,i)=>s+(key[i]>=0&&a===key[i]?1:0),0);
 const keyed=x=>x.key.filter(k=>k>=0).length;
+const xLabel=x=>`${x.name||x.title}${S.classes.get(x.cls)?" · "+clsName(S.classes.get(x.cls)):x.hd?.cls?" · "+x.hd.cls:""}`;
 function renderScan(){
   const xs=[...S.exams.values()].sort((a,b)=>(b.at||0)-(a.at||0));if(!curX||!S.exams.has(curX))curX=xs[0]?.id||null;
-  $("xSel").innerHTML=xs.length?xs.map(x=>`<option value="${esc(x.id)}"${x.id==curX?" selected":""}>${esc(x.title)}${x.hd?.cls?" · "+esc(x.hd.cls):""}</option>`).join(""):`<option value="">No exams yet</option>`;
-  const x=S.exams.get(curX);$("xDel").hidden=!x;$("keyBox").style.display=x?"":"none";
+  $("xSel").innerHTML=xs.length?xs.map(x=>`<option value="${esc(x.id)}"${x.id==curX?" selected":""}>${esc(xLabel(x))}</option>`).join(""):`<option value="">No exams yet</option>`;
+  const x=S.exams.get(curX);$("xDel").hidden=$("xRen").hidden=!x;$("keyBox").style.display=x?"":"none";
   const paperName={letter:"short bond",a4:"A4",legal:"long bond"};
   $("xInfo").textContent=x?`${x.items} items · ${LETS.slice(0,x.choices).split("").join(", ")} · ${x.digits}-digit ID · ${x.up} per page · ${paperName[x.paper]||x.paper}. Scanned: ${[...S.results.values()].filter(r=>r.exam==x.id).length}.`:"Download answer sheets on the Answer sheets tab, or tap the button below, to create an exam.";
   $("camGo").disabled=$("picGo").disabled=!x;
@@ -535,7 +543,20 @@ function renderScan(){
 }
 function drawKey(x){$("keyGrid").innerHTML=`<div class="kg">${x.key.map((k,i)=>`<div class="kr"><b>${i+1}</b>${Array.from({length:x.choices},(_,j)=>`<button type="button" data-i="${i}" data-j="${j}" aria-pressed="${k===j}" aria-label="Item ${i+1} ${LETS[j]}">${LETS[j]}</button>`).join("")}</div>`).join("")}</div>`}
 $("xSel").addEventListener("change",()=>{curX=$("xSel").value;$("scanOut").innerHTML="";render()});
-$("xNew").addEventListener("click",()=>{const e=examFromSheet();curX=e.id;render();toast(`Exam ready: ${e.title}`)});
+const paperN={letter:"short bond",a4:"A4",legal:"long bond"};
+const designOf=x=>({paper:x.paper,items:+x.items,choices:+x.choices,digits:+x.digits,up:+x.up,title:x.title,subject:x.subject,hd:x.hd});
+const designName=d=>`"${d.hd?.title||d.title}" sheets · ${d.items} items · ${LETS.slice(0,d.choices)} · ${d.up} per page · ${paperN[d.paper]||d.paper}`;
+let designs=[];
+$("xNew").addEventListener("click",()=>{const f=$("xForm");f.hidden=false;$("xName").value="";
+  $("xCls").innerHTML=[...S.classes.values()].map(c=>`<option value="${esc(c.id)}"${c.id==(S.exams.get(curX)?.cls||sh.cls)?" selected":""}>${esc(clsName(c))}</option>`).join("");
+  const cur=S.classes.get(sh.cls);const fromSheet={paper:sh.paper,items:+sh.items||40,choices:+sh.choices,digits:+sh.digits,up:+sh.up||1,title:sh.title||"Answer Sheet",subject:sh.subject||"",hd:hdr(cur)};
+  const seen=new Set();designs=[];for(const d of[...[...S.exams.values()].sort((a,b)=>(b.at||0)-(a.at||0)).map(designOf),fromSheet]){const k=JSON.stringify(d);if(!seen.has(k)){seen.add(k);designs.push(d)}}
+  $("xSheet").innerHTML=designs.map((d,i)=>`<option value="${i}">${esc(designName(d))}${d===fromSheet?" (current Answer sheets settings)":""}</option>`).join("");$("xName").focus()});
+$("xCancel").addEventListener("click",()=>{$("xForm").hidden=true});
+$("xMake").addEventListener("click",()=>{const name=$("xName").value.trim();if(!name){toast("Enter the exam name");$("xName").focus();return}const d=designs[+$("xSheet").value];if(!d)return;
+  const e={...d,id:uid(),name,cls:$("xCls").value,key:Array(d.items).fill(-1)};put("exams",e);curX=e.id;$("xForm").hidden=true;$("scanOut").innerHTML="";$("keyGrid").hidden=false;$("keyToggle").textContent="Hide key";render();toast(`Created ${name}. Set its answer key next.`)});
+$("xRen").addEventListener("click",()=>{const x=S.exams.get(curX);if(!x)return;const box=$("xInfo");box.innerHTML=`<input id="xRenIn" value="${esc(x.name||x.title)}" aria-label="Exam name"><div class="btns"><button type="button" id="xRenOk">Save name</button></div>`;$("xRenIn").focus();
+  $("xRenOk").addEventListener("click",()=>{const v=$("xRenIn").value.trim();if(v)put("exams",{...x,name:v})})});
 let xArm=0;$("xDel").addEventListener("click",()=>{const x=S.exams.get(curX);if(!x)return;if(Date.now()-xArm>4000){xArm=Date.now();toast("Tap Delete exam again to delete it and its scores");return}
   [...S.results.values()].filter(r=>r.exam==x.id).forEach(r=>del("results",r.id));del("exams",x.id);curX=null});
 $("keyToggle").addEventListener("click",()=>{const g=$("keyGrid");g.hidden=!g.hidden;$("keyToggle").textContent=g.hidden?"Show key":"Hide key";render()});
@@ -612,7 +633,7 @@ for(const id of["cam","pics"])$(id).addEventListener("change",e=>{const fs=[...e
 let curR=null;
 function renderResults(){
   const xs=[...S.exams.values()].sort((a,b)=>(b.at||0)-(a.at||0));if(!curR||!S.exams.has(curR))curR=curX&&S.exams.has(curX)?curX:xs[0]?.id||null;
-  $("rChips").innerHTML=xs.map(x=>`<button type="button" data-x="${esc(x.id)}" aria-pressed="${x.id==curR}">${esc(x.title)}${x.hd?.cls?" · "+esc(x.hd.cls):""}</button>`).join("");
+  $("rChips").innerHTML=xs.map(x=>`<button type="button" data-x="${esc(x.id)}" aria-pressed="${x.id==curR}">${esc(xLabel(x))}</button>`).join("");
   const x=S.exams.get(curR);if(!x){$("rBody").innerHTML=`<div class="empty">No exams yet. Scan some sheets first.</div>`;return}
   const ls=learnersFor(x),rs=new Map([...S.results.values()].filter(r=>r.exam==x.id).map(r=>[r.learner,r])),hps=keyed(x)||x.items;
   const sc=ls.filter(l=>rs.has(l.id)).map(l=>scoreOf(rs.get(l.id).answers,x.key)),n=sc.length,mean=n?sc.reduce((a,b)=>a+b,0)/n:0,sd=n?Math.sqrt(sc.reduce((a,b)=>a+(b-mean)**2,0)/n):0;
@@ -639,7 +660,7 @@ function renderResults(){
     </div>`;
   $("csvGo").onclick=()=>{const q=v=>/[",\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v;const head=["ID","Name","Sex","Score","Out of",...Array.from({length:x.items},(_,i)=>"Q"+(i+1))];
     const lines=[head.join(",")].concat(ls.map(l=>{const r=rs.get(l.id);return[l.lid,q(l.name),l.sex,r?scoreOf(r.answers,x.key):"",hps,...Array.from({length:x.items},(_,i)=>r&&r.answers[i]>=0?LETS[r.answers[i]]:"")].join(",")}));
-    saveFile(`${x.title.replace(/[^\w\- ]+/g,"").trim()} ${x.hd?.cls?x.hd.cls.replace(/[^\w\- ]+/g,"").trim():""} scores.csv`.replace(/\s+/g," "),new Blob([lines.join("\n")],{type:"text/csv"}))};
+    saveFile(`${(x.name||x.title).replace(/[^\w\- ]+/g,"").trim()} ${x.hd?.cls?x.hd.cls.replace(/[^\w\- ]+/g,"").trim():""} scores.csv`.replace(/\s+/g," "),new Blob([lines.join("\n")],{type:"text/csv"}))};
 }
 let copies={};
 $("rChips").addEventListener("click",e=>{const b=e.target.closest("button[data-x]");if(b){curR=b.dataset.x;render()}});
