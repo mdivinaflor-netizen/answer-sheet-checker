@@ -84,10 +84,11 @@ tr.sexrow td{background:var(--panel);font-weight:700;font-size:14px}
 .res canvas{width:100%;height:auto;border-radius:6px;border:1px solid var(--line);background:#fff}
 .big{font:800 clamp(34px,5vw,48px)/1 Archivo,sans-serif}
 .okc{color:light-dark(#2e7d32,#81c784)}
-.kg{columns:2 132px;column-gap:14px;margin-top:10px}
+.kg{columns:4 236px;column-gap:14px;margin-top:10px}
 .kr{display:flex;align-items:center;gap:4px;break-inside:avoid;padding:2px 0}
 .kr b{width:2.2em;text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
 .kr button,.fix button{min-height:32px;min-width:30px;padding:0 6px;border-radius:50%;background:var(--bg);color:var(--ink);border-color:var(--line);font-size:13px}
+.kr .star{border-radius:6px;margin-left:4px;font-size:14px}.kr .star[aria-pressed=true]{background:var(--hi);color:var(--ink);border-color:var(--ink)}
 .kr button[aria-pressed=true],.fix button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .fix{display:flex;align-items:center;gap:4px;padding:3px 0;border-bottom:1px solid var(--line)}
 .fix b{width:2.4em;font-variant-numeric:tabular-nums}
@@ -680,8 +681,16 @@ const exLayout=x=>layout({paper:x.paper,items:x.items,choices:x.choices,digits:x
 const sig=x=>JSON.stringify([x.paper,+x.items,+x.choices,+x.digits,+x.up,x.cls,x.hd]);
 function examFromSheet(){const c=S.classes.get(sh.cls);const x={paper:sh.paper,items:+sh.items||40,choices:+sh.choices,digits:+sh.digits,up:+sh.up||1,cls:sh.cls||"",title:sh.title||"Answer Sheet",subject:sh.subject||"",hd:hdr(c)};
   const old=[...S.exams.values()].find(e=>sig(e)===sig(x));if(old)return old;const e={...x,id:uid(),key:Array(x.items).fill(-1)};put("exams",e);return e}
-const scoreOf=(ans,key)=>ans.reduce((s,a,i)=>s+(key[i]>=0&&a===key[i]?1:0),0);
-const keyed=x=>x.key.filter(k=>k>=0).length;
+// answer key: key[i] is -1 (not set), one choice, or a list of choices that are all correct; bonus[i] gives everyone the point
+const acc=(x,i)=>{const k=x.key[i];return Array.isArray(k)?k:k>=0?[k]:[]};
+const isBonus=(x,i)=>!!(x.bonus&&x.bonus[i]);
+const itemOn=(x,i)=>isBonus(x,i)||acc(x,i).length>0;
+const scoreOf=(ans,x)=>ans.reduce((s,a,i)=>s+(isBonus(x,i)||acc(x,i).includes(a)?1:0),0);
+const keyed=x=>x.key.reduce((n,_,i)=>n+(itemOn(x,i)?1:0),0);
+const keyLabel=(x,i)=>acc(x,i).map(k=>LETS[k]).join("/");
+const keyAdj=x=>{const m=[],b=[];x.key.forEach((_,i)=>{if(isBonus(x,i))b.push(i+1);else if(acc(x,i).length>1)m.push(`${i+1} (${keyLabel(x,i)})`)});
+  return[m.length?`Item${m.length>1?"s":""} ${m.join(", ")} accept${m.length>1?"":"s"} more than one answer.`:"",b.length?`Bonus item${b.length>1?"s":""} ${b.join(", ")}: everyone with a scanned sheet gets the point.`:""].filter(Boolean).join(" ")};
+let multiKey=false;
 const xLabel=x=>`${x.name||x.title}${S.classes.get(x.cls)?" · "+clsName(S.classes.get(x.cls)):x.hd?.cls?" · "+x.hd.cls:""}`;
 function renderScan(){
   const xs=[...S.exams.values()].sort((a,b)=>(b.at||0)-(a.at||0));if(!curX||!S.exams.has(curX))curX=xs[0]?.id||null;
@@ -691,11 +700,12 @@ function renderScan(){
   $("xInfo").textContent=x?`${x.items} items · ${LETS.slice(0,x.choices).split("").join(", ")} · ${x.digits}-digit ID · ${x.up} per page · ${paperName[x.paper]||x.paper}. Scanned: ${[...S.results.values()].filter(r=>r.exam==x.id).length}.`:"Download answer sheets on the Answer sheets tab, or tap the button below, to create an exam.";
   $("camGo").disabled=$("picGo").disabled=!x;
   if(!x)return;
-  const k=keyed(x);$("keyNote").innerHTML=k==x.items?`All ${x.items} answers set.`:`<span class="warn">${x.items-k} of ${x.items} answers not set yet.</span> Set them below or scan a sheet shaded with the correct answers.`;
+  const k=keyed(x);$("keyNote").innerHTML=(k==x.items?`All ${x.items} answers set.`:`<span class="warn">${x.items-k} of ${x.items} answers not set yet.</span> Set them below or scan a sheet shaded with the correct answers.`)+(keyAdj(x)?` ${esc(keyAdj(x))}`:"");
   if(!$("keyGrid").hidden)drawKey(x);
   const st=statusOf(x);$("missBox").innerHTML=st.ls.length?`<div class="box"><h2>${st.missing.length?`Not yet scanned: ${st.missing.length}`:"Everyone is accounted for"}</h2><p class="note" style="margin-top:0">${st.done.length} of ${st.ls.length} scanned. This list gets shorter as you scan.</p>${missingHtml(x,st)}</div>`:"";
 }
-function drawKey(x){$("keyGrid").innerHTML=`<div class="kg">${x.key.map((k,i)=>`<div class="kr"><b>${i+1}</b>${Array.from({length:x.choices},(_,j)=>`<button type="button" data-i="${i}" data-j="${j}" aria-pressed="${k===j}" aria-label="Item ${i+1} ${LETS[j]}">${LETS[j]}</button>`).join("")}</div>`).join("")}</div>`}
+function drawKey(x){$("keyGrid").innerHTML=`<label class="note" style="display:flex;gap:8px;align-items:center;margin:10px 0 0"><input type="checkbox" id="keyMulti" style="width:auto"${multiKey?" checked":""}> Allow more than one correct answer (tap each correct letter)</label><p class="note" style="margin:4px 0 0">★ = bonus item: everyone with a scanned sheet gets the point. Scores update right away.</p><div class="kg">${x.key.map((k,i)=>`<div class="kr"><b>${i+1}</b>${Array.from({length:x.choices},(_,j)=>`<button type="button" data-i="${i}" data-j="${j}" aria-pressed="${acc(x,i).includes(j)}" aria-label="Item ${i+1} ${LETS[j]}">${LETS[j]}</button>`).join("")}<button type="button" class="star" data-i="${i}" data-bonus="1" aria-pressed="${isBonus(x,i)}" aria-label="Item ${i+1} bonus" title="Bonus">★</button></div>`).join("")}</div>`;
+  $("keyMulti").addEventListener("change",e=>{multiKey=e.target.checked})}
 $("xSel").addEventListener("change",()=>{curX=$("xSel").value;$("scanOut").innerHTML="";render();const x=S.exams.get(curX);if(x)renderPend(x)});
 const paperN={letter:"short bond",a4:"A4",legal:"long bond"};
 const designOf=x=>({paper:x.paper,items:+x.items,choices:+x.choices,digits:+x.digits,up:+x.up,title:x.title,subject:x.subject,hd:x.hd});
@@ -714,7 +724,10 @@ $("xRen").addEventListener("click",()=>{const x=S.exams.get(curX);if(!x)return;c
 let xArm=0;$("xDel").addEventListener("click",()=>{const x=S.exams.get(curX);if(!x)return;if(Date.now()-xArm>4000){xArm=Date.now();toast("Tap Delete exam again to delete it and its scores");return}
   curX=null;delMany([...resultsWhere(r=>r.exam==x.id),["exams",x.id]])});
 $("keyToggle").addEventListener("click",()=>{const g=$("keyGrid");g.hidden=!g.hidden;$("keyToggle").textContent=g.hidden?"Show key":"Hide key";render()});
-$("keyGrid").addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(!b)return;const x=S.exams.get(curX);if(!x)return;const key=[...x.key];const i=+b.dataset.i,j=+b.dataset.j;key[i]=key[i]===j?-1:j;put("exams",{...x,key})});
+$("keyGrid").addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(!b)return;const x=S.exams.get(curX);if(!x)return;const i=+b.dataset.i;
+  if(b.dataset.bonus){const bonus=Array.from({length:x.items},(_,k)=>isBonus(x,k));bonus[i]=!bonus[i];put("exams",{...x,bonus});toast(bonus[i]?`Item ${i+1} is now a bonus item`:`Item ${i+1} is no longer a bonus item`);return}
+  const j=+b.dataset.j;let set=acc(x,i);if(multiKey)set=set.includes(j)?set.filter(v=>v!==j):[...set,j].sort((p,q)=>p-q);else set=set.length==1&&set[0]===j?[]:[j];
+  const key=[...x.key];key[i]=set.length?set.length==1?set[0]:set:-1;put("exams",{...x,key})});
 // photo -> grayscale
 function loadImg(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{ok(im);setTimeout(()=>URL.revokeObjectURL(u),1000)};im.onerror=()=>no(new Error("img"));im.src=u})}
 function toGray(im,max){const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),W=Math.round(im.naturalWidth*k),H=Math.round(im.naturalHeight*k);
@@ -724,8 +737,8 @@ const FAIL={corners:"I couldn't find this sheet's four black corner squares. Ret
 async function readPhoto(file,x){const im=await loadImg(file);const{g,W,H,c}=toGray(im,1400);const L=exLayout(x);const r=scanSheet(g,W,H,L);return{r,c,L}}
 function overlay(c,L,r,x,ans){const cx=c.getContext("2d");const pr=(a,b)=>proj(r.h,a,b);const px=Math.hypot(...[0,1].map(i=>pr(L.r,0)[i]-pr(0,0)[i]));
   cx.lineWidth=Math.max(2,px*.35);
-  for(const b of L.items){const i=b.i-1,a=ans[i],k=x.key[i];const[u,v]=pr(b.x,b.y);let col=null;
-    if(a===b.c)col=k<0?"#1f4fbf":a===k?"#2e7d32":"#c62828";else if(k===b.c&&a!==k)col="#f5a400";
+  for(const b of L.items){const i=b.i-1,a=ans[i],ks=acc(x,i),bn=isBonus(x,i);const[u,v]=pr(b.x,b.y);let col=null;
+    if(a===b.c)col=bn||ks.includes(a)?"#2e7d32":!ks.length?"#1f4fbf":"#c62828";else if(ks.includes(b.c)&&!ks.includes(a)&&!bn)col="#f5a400";
     if(col){cx.strokeStyle=col;cx.beginPath();cx.arc(u,v,px*1.25,0,7);cx.stroke()}
     if(b.c===0&&a<0){cx.fillStyle=a==-2?"#c62828":"#f5a400";cx.beginPath();cx.arc(...pr(b.x-L.g.cp*.9,b.y),px*.5,0,7);cx.fill()}}
   cx.strokeStyle="#1f4fbf";for(const b of L.id){if(b.box||r.idDigits[b.d]!==b.v)continue;const[u,v]=pr(b.x,b.y);cx.beginPath();cx.arc(u,v,px*1.2,0,7);cx.stroke()}}
@@ -739,7 +752,7 @@ async function scanFiles(files,mode){
   if(files.length>1){out.innerHTML=`<p class="note"><b>${log.filter(l=>l.t=="ok").length} of ${files.length} sheets saved.</b></p>`;renderPend(x)}}
 // a scanned key sheet: apply at once when nothing would change, otherwise show the differences and ask
 function keyFromScan(x0,key){const out=$("scanOut"),x=S.exams.get(x0.id)||x0,miss=key.filter(k=>k<0).length;
-  const L=k=>k>=0?LETS[k]:"blank",diff=key.map((k,i)=>[i,x.key[i],k]).filter(([,a,b])=>a!==b),had=keyed(x);
+  const L=k=>(Array.isArray(k)?k:k>=0?[k]:[]).map(v=>LETS[v]).join("/")||"blank",diff=key.map((k,i)=>[i,x.key[i],k]).filter(([,a,b])=>JSON.stringify(Array.isArray(a)?a:a>=0?[a]:[])!==JSON.stringify(b>=0?[b]:[])),had=keyed(x);
   const nRes=[...S.results.values()].filter(r=>r.exam==x.id).length;
   const apply=()=>{const cur=S.exams.get(x.id);if(!cur)return;put("exams",{...cur,key});out.innerHTML=`<p class="note">Answer key saved from the photo.${miss?` <span class="warn">${miss} items had no single answer; set them in the key below.</span>`:""} Check it below before scanning learners.</p>`;$("keyGrid").hidden=false;$("keyToggle").textContent="Hide key";render()};
   if(!diff.length){out.innerHTML=`<p class="note">This key sheet matches your current answer key. Nothing changed.</p>`;return}
@@ -764,13 +777,13 @@ function showResult(x,r,c,L,batch,pq){const done=()=>{if(pq){pend=pend.filter(q=
   const prevOf=()=>who?S.results.get(x.id+"_"+who.id):null;
   let prev=prevOf(),dup=!!prev,decided=!dup;
   const draw=()=>{const cc=document.createElement("canvas");cc.width=c.width;cc.height=c.height;cc.getContext("2d").drawImage(c,0,0);overlay(cc,L,r,x,ans);return cc};
-  const save=()=>{if(!who)return;done();const id=x.id+"_"+who.id;put("results",{id,exam:x.id,learner:who.id,lid:who.lid,name:who.name,answers:ans.map(a=>a>=0?a:-1),flags:ans.map(a=>a<0?a:0),score:scoreOf(ans,x.key),n:x.items})};
+  const save=()=>{if(!who)return;done();const id=x.id+"_"+who.id;put("results",{id,exam:x.id,learner:who.id,lid:who.lid,name:who.name,answers:ans.map(a=>a>=0?a:-1),flags:ans.map(a=>a<0?a:0),score:scoreOf(ans,x),n:x.items})};
   const out=$("scanOut");
-  const paint=(note)=>{const sc=scoreOf(ans,x.key),issues=ans.map((a,i)=>[a,i]).filter(([a])=>a<0),hps=keyed(x)||x.items;
+  const paint=(note)=>{const sc=scoreOf(ans,x),issues=ans.map((a,i)=>[a,i]).filter(([a])=>a<0),hps=keyed(x)||x.items;
     let alert="";
     if(!who&&r.id!=null)alert=`<div class="alert bad"><b>Not part of this section.</b> ID ${esc(r.id)} ${other?`belongs to ${esc(other.name)} in ${esc(clsName(S.classes.get(other.cls))||"another class")}`:"is not in this class list"}. This sheet was not saved. Check that it's the right paper, or pick the learner below if the ID was shaded wrong.</div>`;
     else if(!who)alert=`<div class="alert bad"><b>The Learner ID could not be read.</b> Pick the learner below to save this sheet.</div>`;
-    else if(dup&&!decided)alert=`<div class="alert dup"><b>Already scanned.</b> ${esc(who.name)} already has a score of ${scoreOf(prev.answers,x.key)} / ${hps}${prev.at?`, scanned ${esc(fmtT(prev.at))}`:""}. This new scan reads ${sc}. It has not been saved.<div class="btns"><button type="button" id="dupNew">Replace with this scan</button><button type="button" class="ghost" id="dupKeep">Keep the earlier score</button></div></div>`;
+    else if(dup&&!decided)alert=`<div class="alert dup"><b>Already scanned.</b> ${esc(who.name)} already has a score of ${scoreOf(prev.answers,x)} / ${hps}${prev.at?`, scanned ${esc(fmtT(prev.at))}`:""}. This new scan reads ${sc}. It has not been saved.<div class="btns"><button type="button" id="dupNew">Replace with this scan</button><button type="button" class="ghost" id="dupKeep">Keep the earlier score</button></div></div>`;
     out.innerHTML=`${alert}<div class="res"><div id="ovl"></div><div>
       ${who?`<div class="note" style="margin:0">ID ${esc(who.lid)}</div><h2 style="margin:2px 0 6px">${esc(who.name)}</h2>`:`<label for="whoSel">Learner</label><select id="whoSel"><option value="">Choose…</option>${ls.map(l=>`<option value="${esc(l.id)}">${esc(l.lid)} · ${esc(l.name)}</option>`).join("")}</select>`}
       <div class="big ${who&&decided?"okc":""}">${sc}<span style="font-size:.5em;color:var(--mute)"> / ${hps}</span></div>
@@ -788,13 +801,13 @@ function showResult(x,r,c,L,batch,pq){const done=()=>{if(pq){pend=pend.filter(q=
     renderPend(x);renderRecent(x)};
   let status;
   if(!who)status=r.id!=null?{t:"bad",m:`ID ${r.id}: not part of this section${other?` (${other.name})`:""}. Not saved.`}:{t:"bad",m:"Learner ID unreadable. Not saved."};
-  else if(dup){if(batch){status={t:"dup",m:`${who.name}: already scanned (${scoreOf(prev.answers,x.key)}). New scan reads ${scoreOf(ans,x.key)}. Kept the earlier score.`}}}
-  else{save();status={t:"ok",m:`${who.name}: ${scoreOf(ans,x.key)} / ${keyed(x)||x.items} saved.`}}
+  else if(dup){if(batch){status={t:"dup",m:`${who.name}: already scanned (${scoreOf(prev.answers,x)}). New scan reads ${scoreOf(ans,x)}. Kept the earlier score.`}}}
+  else{save();status={t:"ok",m:`${who.name}: ${scoreOf(ans,x)} / ${keyed(x)||x.items} saved.`}}
   if(!batch){paint(status?.t=="ok"?"Saved.":"");out.scrollIntoView({block:"start"});if(status&&status.t!="ok")toast(status.t=="dup"?"Already scanned":"Not part of this section")}
   return status;
 }
 function renderRecent(x){const rs=[...S.results.values()].filter(r=>r.exam==x.id).sort((a,b)=>(b.at||0)-(a.at||0));const total=learnersFor(x).length;
-  $("recent").innerHTML=rs.length?`<div class="box"><h2>Scanned ${rs.length} of ${total}</h2><div class="scroll"><table><tbody>${rs.slice(0,8).map(r=>`<tr><td class="num">${esc(r.lid)}</td><td>${esc(r.name)}</td><td class="num"><b>${scoreOf(r.answers,x.key)}</b> / ${keyed(x)||x.items}</td></tr>`).join("")}</tbody></table></div>${rs.length>8?`<p class="note">See all on the Results tab.</p>`:""}</div>`:""}
+  $("recent").innerHTML=rs.length?`<div class="box"><h2>Scanned ${rs.length} of ${total}</h2><div class="scroll"><table><tbody>${rs.slice(0,8).map(r=>`<tr><td class="num">${esc(r.lid)}</td><td>${esc(r.name)}</td><td class="num"><b>${scoreOf(r.answers,x)}</b> / ${keyed(x)||x.items}</td></tr>`).join("")}</tbody></table></div>${rs.length>8?`<p class="note">See all on the Results tab.</p>`:""}</div>`:""}
 $("camGo").addEventListener("click",()=>{scanMode="learner";$("cam").click()});$("picGo").addEventListener("click",()=>{scanMode="learner";$("pics").click()});
 $("keyScan").addEventListener("click",()=>{scanMode="key";$("cam").click()});
 let scanMode="learner";
@@ -830,25 +843,25 @@ function renderResults(){
    $("rChips").innerHTML=xs.length?`<div><label for="rCls">Section</label><select id="rCls">${cls.map(k=>`<option value="${esc(k)}"${k==rc?" selected":""}>${k?esc(clsName(S.classes.get(k))):"No class"} (${xs.filter(x=>ck(x)==k).length})</option>`).join("")}</select></div><div><label for="rEx">Exam</label><select id="rEx">${inC.map(x=>`<option value="${esc(x.id)}"${x.id==curR?" selected":""}>${esc(x.name||x.title)}</option>`).join("")}</select></div>`:""}
   const x=S.exams.get(curR);if(!x){$("rBody").innerHTML=`<div class="empty">No exams yet. Scan some sheets first.</div>`;return}
   const ls=learnersFor(x),rs=new Map([...S.results.values()].filter(r=>r.exam==x.id).map(r=>[r.learner,r])),hps=keyed(x)||x.items;
-  const sc=ls.filter(l=>rs.has(l.id)).map(l=>scoreOf(rs.get(l.id).answers,x.key)),n=sc.length,mean=n?sc.reduce((a,b)=>a+b,0)/n:0,sd=n?Math.sqrt(sc.reduce((a,b)=>a+(b-mean)**2,0)/n):0;
-  const cnt=Array(x.items).fill(0);for(const l of ls){const r=rs.get(l.id);if(r)r.answers.forEach((a,i)=>{if(x.key[i]>=0&&a===x.key[i])cnt[i]++})}
+  const sc=ls.filter(l=>rs.has(l.id)).map(l=>scoreOf(rs.get(l.id).answers,x)),n=sc.length,mean=n?sc.reduce((a,b)=>a+b,0)/n:0,sd=n?Math.sqrt(sc.reduce((a,b)=>a+(b-mean)**2,0)/n):0;
+  const cnt=Array(x.items).fill(0);for(const l of ls){const r=rs.get(l.id);if(r)r.answers.forEach((a,i)=>{if(isBonus(x,i)||acc(x,i).includes(a))cnt[i]++})}
   const BANDS=[[0,"ANM"],[.05,"VLM"],[.15,"LM"],[.35,"AM"],[.66,"MTM"],[.86,"CAM"],[.96,"M"]];const band=p=>{let b=BANDS[0];for(const z of BANDS)if(p>=z[0]-1e-9)b=z;return b[1]};
-  const male=ls.filter(l=>l.sex=="M"),fem=ls.filter(l=>l.sex!="M"),val=l=>rs.has(l.id)?String(scoreOf(rs.get(l.id).answers,x.key)):"";
+  const male=ls.filter(l=>l.sex=="M"),fem=ls.filter(l=>l.sex!="M"),val=l=>rs.has(l.id)?String(scoreOf(rs.get(l.id).answers,x)):"";
   const top=Math.max(50,x.items),freq=Array(top+1).fill(0);sc.forEach(v=>{if(v>=0&&v<=top)freq[v]++});
   copies={m:Array.from({length:50},(_,i)=>male[i]?val(male[i]):"").join("\n"),f:Array.from({length:50},(_,i)=>fem[i]?val(fem[i]):"").join("\n"),s:Array.from({length:top+1},(_,i)=>String(freq[top-i])).join("\n"),i:cnt.join("\n")};
-  const row=l=>{const r=rs.get(l.id);return`<tr><td class="num">${esc(l.lid)}</td><td>${esc(l.name)}</td><td class="num">${r?`<b>${scoreOf(r.answers,x.key)}</b>`:`<span class="note">not scanned</span>`}</td><td class="num">${r?Math.round(scoreOf(r.answers,x.key)/hps*100)+"%":""}</td></tr>`};
+  const row=l=>{const r=rs.get(l.id);return`<tr><td class="num">${esc(l.lid)}</td><td>${esc(l.name)}</td><td class="num">${r?`<b>${scoreOf(r.answers,x)}</b>`:`<span class="note">not scanned</span>`}</td><td class="num">${r?Math.round(scoreOf(r.answers,x)/hps*100)+"%":""}</td></tr>`};
   const cO=S.classes.get(x.cls),secName=cO?cO.section:(x.hd?.cls||""),subj=x.subject||x.hd?.subject||"",today=new Date().toISOString().slice(0,10);
   $("rBody").innerHTML=`<div class="rhead"><p class="note" style="margin:0">${[subj,cO?clsName(cO):x.hd?.cls,cO?.sy?"SY "+cO.sy:"",x.items+" items"].filter(Boolean).map(esc).join(" · ")}</p></div>
     <div class="dlbar"><div><b>Download Excel for this exam</b><span class="note"> 4 sheets: Scores, ECR, SOLVER and Item analysis. The file name and every sheet say which exam and section it is.</span></div><button type="button" id="xlsGo">Download Excel: ${esc(x.name||x.title)}${secName?" – "+esc(secName):""}</button></div>
     <div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:10px;margin-bottom:16px">
     ${[["Scanned",`${n} / ${ls.length}`],["Mean",n?mean.toFixed(2):"–"],["MPS",n?(mean/hps*100).toFixed(2):"–"],["SD",n?sd.toFixed(2):"–"],["Highest · lowest",n?`${Math.max(...sc)} · ${Math.min(...sc)}`:"–"]].map(([a,b])=>`<div style="border-bottom:1px solid var(--line);padding:4px 0"><div class="stat">${b}</div><span class="note">${a}</span></div>`).join("")}</div>
-    ${keyed(x)<x.items?`<p class="warn">The answer key has ${x.items-keyed(x)} items unset. Scores count only the items with a key.</p>`:""}
+    ${keyed(x)<x.items?`<p class="warn">The answer key has ${x.items-keyed(x)} items unset. Scores count only the items with a key.</p>`:""}${keyAdj(x)?`<p class="note">${esc(keyAdj(x))}</p>`:""}
     <div class="two halves">
     <div><h2>Scores</h2><div class="scroll"><table class="rtab"><thead><tr><th style="text-align:right">ID</th><th>Name</th><th style="text-align:right">Score</th><th style="text-align:right">%</th></tr></thead><tbody>
     ${male.length?`<tr class="sexrow"><td colspan="4">Male</td></tr>`+male.map(row).join(""):""}${fem.length?`<tr class="sexrow"><td colspan="4">Female</td></tr>`+fem.map(row).join(""):""}</tbody></table></div>
     <div class="btns"><button type="button" class="ghost" id="csvGo">Download scores (CSV)</button></div></div>
     <div><h2>Item analysis</h2><div class="scroll"><table><thead><tr><th style="text-align:right">Item</th><th>Key</th><th style="text-align:right">Correct</th><th style="text-align:right">%</th><th>Mastery</th></tr></thead><tbody>
-    ${cnt.map((c,i)=>{const p=n?c/n:0;return`<tr><td class="num">${i+1}</td><td>${x.key[i]>=0?LETS[x.key[i]]:"–"}</td><td class="num">${c}</td><td class="num">${n?Math.round(p*100):""}</td><td>${n?band(p):""}</td></tr>`}).join("")}</tbody></table></div></div></div>
+    ${cnt.map((c,i)=>{const p=n?c/n:0;return`<tr><td class="num">${i+1}</td><td>${isBonus(x,i)?"★ Bonus":keyLabel(x,i)||"–"}</td><td class="num">${c}</td><td class="num">${n?Math.round(p*100):""}</td><td>${n?band(p):""}${isBonus(x,i)?" (bonus)":acc(x,i).length>1?" (2+ answers)":""}</td></tr>`}).join("")}</tbody></table></div></div></div>
     <h2 style="margin-top:20px">Copy into your DepEd files</h2><p class="note" style="margin-top:0">Copy straight from here, or use the Excel file above.</p>
     <div class="copyrow">
     <div class="box"><b>E-Class Record</b><p class="note where">Type ${hps} as the exam's highest possible score (row 15), then paste male at row 18 and female at row 69 of that exam's column.</p><div class="btns"><button type="button" data-cp="m">Copy male</button><button type="button" data-cp="f">Copy female</button></div></div>
@@ -857,17 +870,17 @@ function renderResults(){
     </div>`;
   const fname=ext=>`${(x.name||x.title).replace(/[^\w\- ]+/g,"").trim()} ${(S.classes.get(x.cls)?clsName(S.classes.get(x.cls)):x.hd?.cls||"").replace(/[^\w\- ]+/g," ").trim()}.${ext}`.replace(/\s+/g," ");
   $("xlsGo").onclick=()=>{const B=v=>({v,b:1}),title=[x.name||x.title,subj,cO?clsName(cO):x.hd?.cls,cO?.sy?"SY "+cO.sy:"","exported "+today].filter(Boolean).join(" · ");
-    const pct=l=>{const r=rs.get(l.id);return r?Math.round(scoreOf(r.answers,x.key)/hps*10000)/100:""};
-    const scoreN=l=>{const r=rs.get(l.id);return r?scoreOf(r.answers,x.key):""};
+    const pct=l=>{const r=rs.get(l.id);return r?Math.round(scoreOf(r.answers,x)/hps*10000)/100:""};
+    const scoreN=l=>{const r=rs.get(l.id);return r?scoreOf(r.answers,x):""};
     const head=["ID","Name","Sex","Score","Out of","%",...Array.from({length:x.items},(_,i)=>"Q"+(i+1))].map(B);
     const srow=l=>{const r=rs.get(l.id);return[l.lid,l.name,l.sex,scoreN(l),hps,pct(l),...Array.from({length:x.items},(_,i)=>r&&r.answers[i]>=0?LETS[r.answers[i]]:"")]};
-    const scores={name:"Scores",freeze:4,widths:[7,32,5,7,7,7],rows:[[B(title)],[`Scanned ${n} of ${ls.length}. Blank score = not scanned yet. Q columns show each learner's answer.`],[],head,...male.map(srow),...fem.map(srow)]};
+    const scores={name:"Scores",freeze:4,widths:[7,32,5,7,7,7],rows:[[B(title)],[`Scanned ${n} of ${ls.length}. Blank score = not scanned yet. Q columns show each learner's answer.`+(keyAdj(x)?" "+keyAdj(x):"")],[],head,...male.map(srow),...fem.map(srow)]};
     const ecr={name:"ECR",freeze:5,widths:[5,32,8,3,5,32,8],rows:[[B(title)],["Highest possible score (row 15 of the exam column):",hps],["Copy the Score column. Male goes to row 18, female to row 69. Blank = not scanned."],[],[B("No."),B("Male"),B("Score"),"",B("No."),B("Female"),B("Score")],...Array.from({length:50},(_,i)=>[i+1,male[i]?.name||"",male[i]?scoreN(male[i]):"","",i+1,fem[i]?.name||"",fem[i]?scoreN(fem[i]):""])]};
     const solver={name:"SOLVER",freeze:4,widths:[8,8],rows:[[B(title)],["Copy column B (f) into the section's f column at row 15, score "+top+" at the top."+(top>50?" This test has more than 50 items: add rows above 50 in your SOLVER sheet first.":"")],[],[B("Score"),B("f")],...Array.from({length:top+1},(_,i)=>[top-i,freq[top-i]]),[],[B("N"),n],[B("Mean"),n?Math.round(mean*100)/100:""],[B("MPS"),n?Math.round(mean/hps*10000)/100:""],[B("SD"),n?Math.round(sd*100)/100:""]]};
-    const items={name:"Item analysis",freeze:5,widths:[7,6,10,8,10],rows:[[B(title)],[B("Test takers (B4)"),n],["Copy column C (number correct) and paste at C6."],[],[B("Item"),B("Key"),B("Correct"),B("%"),B("Mastery")],...cnt.map((c,i)=>[i+1,x.key[i]>=0?LETS[x.key[i]]:"",c,n?Math.round(c/n*100):"",n?band(c/n):""])]};
+    const items={name:"Item analysis",freeze:5,widths:[7,6,10,8,10],rows:[[B(title)],[B("Test takers (B4)"),n],["Copy column C (number correct) and paste at C6."],[],[B("Item"),B("Key"),B("Correct"),B("%"),B("Mastery")],...cnt.map((c,i)=>[i+1,isBonus(x,i)?"Bonus":keyLabel(x,i),c,n?Math.round(c/n*100):"",n?band(c/n)+(isBonus(x,i)?" (bonus)":acc(x,i).length>1?" (2+ answers)":""):""]),...(keyAdj(x)?[[],[keyAdj(x)]]:[])]};
     saveFile([subj,secName,x.name||x.title,today].filter(Boolean).map(v=>String(v).replace(/[\\/:*?"<>|]+/g," ").trim()).join(" - ").replace(/\s+/g," ")+".xlsx",xlsx([scores,ecr,solver,items]))};
   $("csvGo").onclick=()=>{const q=v=>/[",\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v;const head=["ID","Name","Sex","Score","Out of",...Array.from({length:x.items},(_,i)=>"Q"+(i+1))];
-    const lines=[head.join(",")].concat(ls.map(l=>{const r=rs.get(l.id);return[l.lid,q(l.name),l.sex,r?scoreOf(r.answers,x.key):"",hps,...Array.from({length:x.items},(_,i)=>r&&r.answers[i]>=0?LETS[r.answers[i]]:"")].join(",")}));
+    const lines=[head.join(",")].concat(ls.map(l=>{const r=rs.get(l.id);return[l.lid,q(l.name),l.sex,r?scoreOf(r.answers,x):"",hps,...Array.from({length:x.items},(_,i)=>r&&r.answers[i]>=0?LETS[r.answers[i]]:"")].join(",")}));
     saveFile(`${(x.name||x.title).replace(/[^\w\- ]+/g,"").trim()} ${x.hd?.cls?x.hd.cls.replace(/[^\w\- ]+/g,"").trim():""} scores.csv`.replace(/\s+/g," "),new Blob([lines.join("\n")],{type:"text/csv"}))};
 }
 let copies={};
@@ -892,7 +905,7 @@ function missingHtml(x,st=statusOf(x)){return st.missing.length?`<ul class="miss
 let homeOpen=new Set();
 function gridHtml(cid,xs){const ls=learnersOf(cid).sort((a,b)=>(a.sex==b.sex?0:a.sex=="M"?-1:1)||(+a.lid)-(+b.lid));if(!ls.length)return`<p class="note">No learners in this class yet.</p>`;
   xs=[...xs].sort((a,b)=>(a.at||0)-(b.at||0));const rs=new Map([...S.results.values()].map(r=>[r.id,r]));
-  const cell=(x,l)=>{const id=x.id+"_"+l.id,r=rs.get(id);if(r)return`<td class="gc ok" title="Scanned">${scoreOf(r.answers,x.key)}</td>`;return`<td class="gc no" title="Not scanned">–</td>`};
+  const cell=(x,l)=>{const id=x.id+"_"+l.id,r=rs.get(id);if(r)return`<td class="gc ok" title="Scanned">${scoreOf(r.answers,x)}</td>`;return`<td class="gc no" title="Not scanned">–</td>`};
   let lastSex=null;const body=ls.map(l=>{let h="";if(l.sex!=lastSex){lastSex=l.sex;h=`<tr class="sexrow"><td colspan="${xs.length+1}">${l.sex=="M"?"Male":"Female"}</td></tr>`}return h+`<tr><th scope="row" class="gn">${esc(l.name)}</th>${xs.map(x=>cell(x,l)).join("")}</tr>`}).join("");
   return`<div class="scroll gridwrap"><table class="grid"><thead><tr><th>Learner</th>${xs.map(x=>`<th class="gx" title="${esc(x.name||x.title)}">${esc(x.name||x.title)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div><p class="note">Number = score. <span class="gkey no">–</span> not scanned yet.</p>`}
 function renderBackup(){let t=0;try{t=+localStorage.getItem("asc-last-backup")||0}catch(e){}
@@ -912,7 +925,7 @@ function examListHtml(xs,full){
   const order=[...groups.keys()].sort((a,b)=>(a?clsName(S.classes.get(a)):"~").localeCompare(b?clsName(S.classes.get(b)):"~",undefined,{numeric:true}));
   const rsBy=new Map();for(const r of S.results.values()){if(!rsBy.has(r.exam))rsBy.set(r.exam,[]);rsBy.get(r.exam).push(r)}
   return order.map(k=>{const c=S.classes.get(k),n=k?[...S.learners.values()].filter(l=>l.cls==k).length:0;
-    const rows=groups.get(k).sort((a,b)=>(b.at||0)-(a.at||0)).map(x=>{const rs=rsBy.get(x.id)||[],hps=keyed(x),avg=rs.length&&hps?rs.reduce((s,r)=>s+scoreOf(r.answers,x.key),0)/rs.length:null,subj=x.subject||x.hd?.subject||"";
+    const rows=groups.get(k).sort((a,b)=>(b.at||0)-(a.at||0)).map(x=>{const rs=rsBy.get(x.id)||[],hps=keyed(x),avg=rs.length&&hps?rs.reduce((s,r)=>s+scoreOf(r.answers,x),0)/rs.length:null,subj=x.subject||x.hd?.subject||"";
       return`<tr><td><b>${esc(x.name||x.title)}</b>${subj?` <span class="note">${esc(subj)}</span>`:""}${hps<x.items?`<br><span class="note">${hps?`Key: ${hps} of ${x.items} items set`:"No answer key yet"}</span>`:""}</td><td class="num hide">${x.items} items</td><td class="num">${rs.length}${n?" / "+n:""} scanned${(()=>{const st=statusOf(x);return st.missing.length?`<br><button type="button" class="badge" data-miss="${esc(x.id)}" aria-expanded="${homeOpen.has("m"+x.id)}">${st.missing.length} missing</button>`:n?`<br><span class="okc" style="font-size:13px;font-weight:700">All accounted for</span>`:""})()}</td><td class="num hide">${avg==null?"–":"avg "+avg.toFixed(1)}</td><td><div class="btns"><button type="button" data-hs="${esc(x.id)}">Scan</button><button type="button" class="ghost" data-hr="${esc(x.id)}">Results</button>${full?`<button type="button" class="ghost" data-hx="${esc(x.id)}" title="Download Excel">Excel</button>`:""}</div></td></tr>${homeOpen.has("m"+x.id)?`<tr class="missrow"><td colspan="5">${missingHtml(x)}</td></tr>`:""}`}).join("");
     return`<div class="hcls"><h3>${k?esc(clsName(c)):"No class"}${c?.sy?` <span class="note">SY ${esc(c.sy)}</span>`:""}</h3>${k&&full?`<button type="button" class="ghost" data-grid="${esc(k)}" aria-expanded="${homeOpen.has("g"+k)}">${homeOpen.has("g"+k)?"Hide checklist":"Class checklist"}</button>`:""}</div>${full&&homeOpen.has("g"+k)?gridHtml(k,[...S.exams.values()].filter(x=>x.cls==k)):""}<div class="scroll"><table><tbody>${rows}</tbody></table></div>`}).join("");
 }
