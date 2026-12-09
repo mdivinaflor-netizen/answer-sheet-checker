@@ -86,6 +86,8 @@ button:disabled{opacity:.5;cursor:default}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .note{font-size:13px;color:var(--mute);margin:6px 0 0}
 .warn{font-size:14px;color:var(--red);margin:8px 0 0}
+.lhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:4px}.lhead #newCls{margin-left:auto}#lCount{flex-basis:100%;order:3}
+.lbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:6px 0 4px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .chips button{background:var(--bg);color:var(--ink);border-color:var(--line)}
 .chips button[aria-pressed=true]{background:var(--blue);color:var(--on);border-color:var(--blue)}
@@ -266,6 +268,7 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 </div>
 <div class="box" id="impBox">
 <h2>Paste names</h2>
+<label for="impCls" style="margin-top:4px">Add to class</label><select id="impCls" data-curcls></select>
 <p class="note">Copy from your E-Class Record's INPUT DATA sheet (K11:K60 and N11:N60), one name per line. Names already in the class are skipped.</p>
 <label for="impM">Male</label><textarea id="impM"></textarea>
 <label for="impF">Female</label><textarea id="impF"></textarea>
@@ -274,11 +277,11 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 </div>
 </div>
 <div>
-<div class="chips" id="chips"></div>
-<div id="clsHead"></div>
-<div class="scroll"><table id="lt"></table></div>
+<div class="lhead"><h2 style="margin:0">Your classes</h2><span class="note" id="lCount" style="margin:0"></span><button type="button" class="ghost" id="newCls">+ New class</button></div>
+<div id="lt"></div>
 <div class="box" id="addBox" style="margin-top:16px">
 <h2>Add one learner</h2>
+<label for="aCls" style="margin-top:4px">Class</label><select id="aCls" data-curcls></select>
 <div class="row">
 <div style="grid-column:span 2"><label for="aName">Name (SURNAME, FIRST M.)</label><input id="aName" autocomplete="off"></div>
 <div><label for="aSex">Sex</label><select id="aSex"><option value="M">Male</option><option value="F">Female</option></select></div>
@@ -681,39 +684,50 @@ let cur=null,editing=null,sortBy="id";
 const clsName=c=>c?`Grade ${c.grade} – ${c.section}`:"";
 const learnersOf=cid=>[...S.learners.values()].filter(l=>l.cls===cid);
 const nextId=(c,sex)=>{const ls=learnersOf(c.id);const ids=ls.map(l=>+l.lid).filter(Number.isFinite);return ids.length?Math.max(...ids)+1:(+c.start||1)};
+const lOpen=new Set();let lAuto=false;
+const PPL='<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 12 0v1M16 3.5a4 4 0 0 1 0 7.5M22 21v-1a6 6 0 0 0-4-5.6"/></svg></span>';
 function renderLearners(){
-  const cs=[...S.classes.values()].sort((a,b)=>(a.grade+a.section).localeCompare(b.grade+b.section));
+  const cs=[...S.classes.values()].sort((a,b)=>clsName(a).localeCompare(clsName(b),undefined,{numeric:true}));
   if(!cur||!S.classes.has(cur))cur=cs[0]?.id||null;
-  $("chips").innerHTML=cs.map(c=>`<button type="button" data-c="${esc(c.id)}" aria-pressed="${c.id==cur}">${esc(clsName(c))}</button>`).join("")+`<button type="button" class="ghost" id="newCls">+ New class</button>`;
+  if(!lAuto&&cs.length){lAuto=true;if(cs.length==1)lOpen.add(cs[0].id)}
+  const opts=cs.map(c=>`<option value="${esc(c.id)}"${c.id==cur?" selected":""}>${esc(clsName(c))}</option>`).join("");
+  document.querySelectorAll("[data-curcls]").forEach(el=>el.innerHTML=opts);
   const c=S.classes.get(cur);
   $("impBox").style.display=$("addBox").style.display=c?"":"none";
-  if(!c){$("clsHead").innerHTML="";$("lt").innerHTML="";if(!editing)$("clsTitle").textContent="Add a class";
-    $("lt").innerHTML=`<tr><td><div class="empty">${S.ready?"No classes yet. Add your first class in the Add a class box.":"Loading your classes…"}</div></td></tr>`;return}
-  const ls=learnersOf(c.id);const m=ls.filter(l=>l.sex=="M"),f=ls.filter(l=>l.sex!="M");
+  if(!cs.length){if(!editing)$("clsTitle").textContent="Add a class";$("lCount").textContent="";
+    $("lt").innerHTML=`<div class="empty">${S.ready?"No classes yet. Add your first class in the Add a class box.":"Loading your classes…"}</div>`;return}
+  const total=cs.reduce((n,k)=>n+learnersOf(k.id).length,0);$("lCount").textContent=`${cs.length} class${cs.length>1?"es":""} · ${total} learners`;
   const srt=a=>a.sort(sortBy=="name"?(x,y)=>x.name.localeCompare(y.name):(x,y)=>(+x.lid||0)-(+y.lid||0));
-  $("clsHead").innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;margin-bottom:10px"><h2 style="margin:0">${esc(clsName(c))}</h2><span class="note" style="margin:0">${esc(c.sy||"")} · ${m.length} male, ${f.length} female</span><button type="button" class="link" id="editCls">Edit class</button><span style="margin-left:auto" class="note">Sort by <button type="button" class="link" data-sort="id"${sortBy=="id"?' aria-pressed="true"':""}>ID</button><button type="button" class="link" data-sort="name">name</button></span></div>`;
   const row=l=>`<tr data-l="${esc(l.id)}"><td class="num">${esc(l.lid)}</td><td>${esc(l.name)}</td><td class="num">${esc(l.zg||"")}</td><td style="white-space:nowrap"><button type="button" class="link" data-edit>Edit</button></td></tr>`;
-  $("lt").innerHTML=ls.length?`<thead><tr><th style="text-align:right">ID</th><th>Name</th><th style="text-align:right">ZipGrade ID</th><th></th></tr></thead><tbody>`+(m.length?`<tr class="sexrow"><td colspan="4">Male</td></tr>`+srt(m).map(row).join(""):"")+(f.length?`<tr class="sexrow"><td colspan="4">Female</td></tr>`+srt(f).map(row).join(""):"")+"</tbody>":`<tr><td><div class="empty">No learners yet. Paste the names from your class record in the Paste names box.</div></td></tr>`;
-  $("aId").placeholder=nextId(c);
+  $("lt").innerHTML=cs.map(k=>{const ls=learnersOf(k.id),m=ls.filter(l=>l.sex=="M"),f=ls.filter(l=>l.sex!="M"),open=lOpen.has(k.id);
+    const body=!open?"":`<div class="lbar"><button type="button" class="link" data-editcls="${esc(k.id)}">Edit class</button><span class="note" style="margin:0 0 0 auto">Sort by <button type="button" class="link" data-sort="id"${sortBy=="id"?' aria-pressed="true"':""}>ID</button><button type="button" class="link" data-sort="name"${sortBy=="name"?' aria-pressed="true"':""}>name</button></span></div>`+
+      (ls.length?`<div class="scroll"><table><thead><tr><th style="text-align:right">ID</th><th>Name</th><th style="text-align:right">ZipGrade ID</th><th></th></tr></thead><tbody>`+(m.length?`<tr class="sexrow"><td colspan="4">Male</td></tr>`+srt(m).map(row).join(""):"")+(f.length?`<tr class="sexrow"><td colspan="4">Female</td></tr>`+srt(f).map(row).join(""):"")+"</tbody></table></div>":`<div class="empty">No learners yet. Paste the names from your class record in the Paste names box.</div>`);
+    return`<details class="fold" data-cls="${esc(k.id)}"${open?" open":""}><summary>${PPL}<span class="ft">${esc(clsName(k))}<span class="tap"> <span class="note">· ${ls.length} learner${ls.length==1?"":"s"} (${m.length} M, ${f.length} F)${k.sy?` · SY ${esc(k.sy)}`:""}</span></span></span></summary><div class="fbody">${body}</div></details>`}).join("");
+  if(c)$("aId").placeholder=nextId(c);
 }
 function fillClassForm(c){editing=c?c.id:"new";$("clsTitle").textContent=c?"Edit class":"Add a class";$("cGrade").value=c?.grade||"";$("cSection").value=c?.section||"";$("cSY").value=c?.sy||"";$("cStart").value=c?.start||"";$("cCancel").hidden=!S.classes.size;$("cDel").hidden=!c;$("cGrade").focus()}
-$("chips").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.id=="newCls"){fillClassForm(null);return}cur=b.dataset.c;render()});
-$("clsHead").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.id=="editCls")fillClassForm(S.classes.get(cur));if(b.dataset.sort){sortBy=b.dataset.sort;render()}});
+$("newCls").addEventListener("click",()=>fillClassForm(null));
+$("lt").addEventListener("toggle",e=>{const d=e.target;if(!d.matches?.("details[data-cls]"))return;const id=d.dataset.cls;if(d.open===lOpen.has(id))return;
+  if(d.open){lOpen.add(id);cur=id}else lOpen.delete(id);renderLearners()},true);
+$("lt").addEventListener("click",e=>{const b=e.target.closest("button[data-editcls],button[data-sort]");if(!b)return;
+  if(b.dataset.editcls){cur=b.dataset.editcls;fillClassForm(S.classes.get(cur));$("clsTitle").scrollIntoView({block:"center",behavior:"smooth"});return}
+  sortBy=b.dataset.sort;renderLearners()});
+document.querySelectorAll("[data-curcls]").forEach(el=>el.addEventListener("change",()=>{cur=el.value;renderLearners()}));
 $("cCancel").addEventListener("click",()=>{editing=null;$("cCancel").hidden=$("cDel").hidden=true;["cGrade","cSection","cSY","cStart"].forEach(k=>$(k).value="");$("clsTitle").textContent="Add a class"});
 $("cSave").addEventListener("click",()=>{const g=$("cGrade").value.trim(),s=$("cSection").value.trim().toUpperCase();if(!g||!s){toast("Enter the grade and section");return}
   const old=editing&&editing!="new"?S.classes.get(editing):null;const c={...(old||{}),id:old?.id||uid(),grade:g,section:s,sy:$("cSY").value.trim(),start:+$("cStart").value||old?.start||1};
-  put("classes",c);cur=c.id;editing=null;$("cCancel").click();toast("Class saved")});
+  put("classes",c);cur=c.id;lOpen.add(c.id);editing=null;$("cCancel").click();toast("Class saved")});
 let delArm=0;$("cDel").addEventListener("click",()=>{const c=S.classes.get(editing);if(!c)return;if(Date.now()-delArm>4000){delArm=Date.now();toast("Tap Delete class again to delete it with its learners, exams and scores");return}
   const ls=new Set(learnersOf(c.id).map(l=>l.id)),xs=new Set([...S.exams.values()].filter(x=>x.cls==c.id).map(x=>x.id));
   delMany([...resultsWhere(r=>ls.has(r.learner)||xs.has(r.exam)),...[...xs].map(id=>["exams",id]),...[...ls].map(id=>["learners",id]),["classes",c.id]]);cur=null;$("cCancel").click()});
-$("impGo").addEventListener("click",()=>{const c=S.classes.get(cur);if(!c)return;const have=new Set(learnersOf(c.id).map(l=>l.name.toUpperCase().replace(/\s+/g," ")));
+$("impGo").addEventListener("click",()=>{const c=S.classes.get(cur);if(!c)return;lOpen.add(c.id);const have=new Set(learnersOf(c.id).map(l=>l.name.toUpperCase().replace(/\s+/g," ")));
   const take=t=>t.split(/\r?\n/).map(s=>s.replace(/\t.*$/,"").trim()).filter(s=>s&&!/^\d+$/.test(s));let id=nextId(c),added=0,skipped=0;
   const ms=take($("impM").value),fs=take($("impF").value);
   // keep class record order: males first, then females, IDs continue
   for(const[list,sex]of[[ms,"M"],[fs,"F"]])for(const name of list){const k=name.toUpperCase().replace(/\s+/g," ");if(have.has(k)){skipped++;continue}have.add(k);put("learners",{id:uid(),cls:c.id,name:k,sex,lid:id++});added++}
   $("impMsg").innerHTML=`<p class="note">${added} added${skipped?`, ${skipped} already in the class`:""}.${fs.length&&ms.length?"":" Paste males and females together so the IDs follow class record order."}</p>`;
   if(added){$("impM").value=$("impF").value=""}});
-$("aGo").addEventListener("click",()=>{const c=S.classes.get(cur);if(!c)return;const name=$("aName").value.trim().toUpperCase();if(!name){toast("Enter a name");return}
+$("aGo").addEventListener("click",()=>{const c=S.classes.get(cur);if(!c)return;lOpen.add(c.id);const name=$("aName").value.trim().toUpperCase();if(!name){toast("Enter a name");return}
   const lid=+$("aId").value||nextId(c);if(learnersOf(c.id).some(l=>+l.lid===lid)){toast(`ID ${lid} is already used in this class`);return}
   put("learners",{id:uid(),cls:c.id,name,sex:$("aSex").value,lid,zg:$("aZg").value.trim()});["aName","aId","aZg"].forEach(k=>$(k).value="");toast("Learner added")});
 $("lt").addEventListener("click",e=>{const tr=e.target.closest("tr[data-l]");if(!tr)return;const l=S.learners.get(tr.dataset.l);if(!l)return;
