@@ -123,6 +123,7 @@ tr.sexrow td{background:var(--panel);font-weight:700;font-size:14px}
 <div class="box" id="ioBox">
 <h2>Move your data</h2>
 <p class="note">Your classes and learners are saved in this browser. To use them on another device, tap Export data, send the file to that device, then tap Import data there. Importing adds and updates; nothing newer is overwritten.</p>
+<p class="note"><b>iPhone:</b> the Home Screen icon and Safari keep separate data. Use one of them for your classes, or move data between them with Export and Import.</p>
 <div class="btns"><button type="button" id="expGo">Export data</button><button type="button" class="ghost" id="impFileBtn">Import data</button></div>
 <input type="file" id="impFile" accept=".json,application/json" hidden>
 <div id="ioMsg"></div>
@@ -387,11 +388,12 @@ window.__core={cells,layout,pdf,sheetOps,pageOps,opsToSVG,scanSheet,homography,p
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const toast=t=>{const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),2200)};
+const WHERE=(window.navigator.standalone||window.matchMedia?.("(display-mode: standalone)").matches)?"this Home Screen app":"this browser";
 const KINDS=["classes","learners","exams","results"];
 const LS="asc-local-v1";
 const S={classes:new Map(),learners:new Map(),exams:new Map(),results:new Map(),dead:new Map(),mode:"local",ready:false,cloud:null};
 const loadLocal=()=>{try{const j=JSON.parse(localStorage.getItem(LS)||"{}");for(const k of[...KINDS,"dead"])S[k]=new Map(Object.entries(j[k]||{}))}catch(e){}};
-const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(Object.fromEntries([...KINDS,"dead"].map(k=>[k,Object.fromEntries(S[k])]))));if(S.mode=="local")setSync("All changes saved in this browser · "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}catch(e){toast("This browser could not save. Export your data to keep it.")}};
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(Object.fromEntries([...KINDS,"dead"].map(k=>[k,Object.fromEntries(S[k])]))));if(S.mode=="local")setSync("All changes saved in "+WHERE+" · "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}catch(e){toast("This browser could not save. Export your data to keep it.")}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 async function put(kind,obj,keepTime){if(!keepTime)obj={...obj,at:Date.now()};S[kind].set(obj.id,obj);S.dead.delete(obj.id);render();
   if(S.cloud){try{const{id,...body}=obj;await S.cloud[kind].doc(id).set(body)}catch(e){toast(e&&e.code=="quota_exceeded"?"Storage is full. Remove old classes first.":"Could not save to the cloud. Check your connection.")}}else saveLocal()}
@@ -401,7 +403,7 @@ loadLocal();
 (async()=>{
   let db=null,user=null,me=null;
   try{[db,user]=await Promise.all([window.claude?.use?.("db"),window.claude?.use?.("user")]);me=user?await user.id():null}catch(e){}
-  if(!db||!me){setSync("Saved in this browser. Use Export data to move it.");S.ready=true;render();return}
+  if(!db||!me){setSync("Saved in "+WHERE+". Use Export data to move it.");S.ready=true;render();return}
   const base=db.doc("data/users/"+me+"/app");S.cloud=Object.fromEntries(KINDS.map(k=>[k,base.collection(k)]));S.mode="cloud";
   const local=Object.fromEntries(KINDS.map(k=>[k,new Map(S[k])]));
   let got=0;const timer=setTimeout(()=>setSync("Can't reach your saved data yet"),10000);
