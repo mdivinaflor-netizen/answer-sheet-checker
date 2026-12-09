@@ -46,17 +46,22 @@ nav button[hidden]{display:none!important}
 .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:70;min-width:240px;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px;display:flex;flex-direction:column}.menu[hidden]{display:none}
 .menu button{background:none;border:0;color:var(--ink);text-align:left;min-height:46px;padding:0 12px;border-radius:6px;font-size:16px;font-weight:600}.menu button:hover{background:var(--panel)}
 .opts{margin-top:10px;border-top:1px solid var(--line);padding-top:2px}.opts[hidden]{display:none}
-details.fold{border:1.5px solid color-mix(in srgb,var(--blue) 45%,var(--line));border-left:6px solid var(--blue);border-radius:12px;background:var(--panel);margin:16px 0;padding:0;overflow:hidden}
-details.fold>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px 16px;min-height:60px;padding:12px 14px 12px 16px;-webkit-tap-highlight-color:transparent}
+details.fold{background:var(--bg);border:1px solid var(--line);border-radius:14px;margin:16px 0;padding:0;overflow:hidden;box-shadow:0 3px 10px rgba(19,33,58,.10)}
+details.fold>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:14px;min-height:68px;padding:12px 16px 12px 12px;-webkit-tap-highlight-color:transparent}
 details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary .ic{width:44px;height:44px;border-radius:12px;background:#ffd84d;display:grid;place-items:center;flex:none}
+details.fold>summary .ic svg{width:24px;height:24px;fill:none;stroke:#13213a;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 details.fold>summary .ft{flex:1;font:700 18px/1.25 Archivo,sans-serif;color:var(--ink)}
-details.fold>summary .ft .note{display:block;font:400 14px/1.35 "Public Sans",sans-serif;margin:2px 0 0}
-details.fold>summary::after{content:"Show ▾";flex:none;background:var(--blue);color:var(--on);font:700 14px "Public Sans",sans-serif;padding:8px 14px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 6px color-mix(in srgb,var(--blue) 35%,transparent)}
-details.fold[open]>summary::after{content:"Hide ▴";background:transparent;color:var(--blue);border:1.5px solid var(--blue);box-shadow:none;padding:6.5px 12.5px}
-details.fold>summary:hover{background:color-mix(in srgb,var(--blue) 8%,var(--panel))}
+details.fold>summary .ft .tap{display:block;font:700 14px/1.35 "Public Sans",sans-serif;color:var(--blue);margin-top:3px}
+details.fold>summary .ft .tap::before{content:"Tap to open"}details.fold[open]>summary .ft .tap::before{content:"Tap to close"}
+details.fold>summary .ft .note{font:400 14px "Public Sans",sans-serif;margin:0;color:var(--mute)}
+details.fold>summary::after{content:"›";flex:none;font:800 30px/1 "Public Sans",sans-serif;color:var(--blue);transition:transform .15s}
+details.fold[open]>summary::after{transform:rotate(90deg)}
+details.fold>summary:hover{background:var(--panel)}
 details.fold>summary:focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 45%,transparent);outline-offset:-3px}
 details.fold[open]>summary{border-bottom:1px solid var(--line)}
-details.fold>.fbody{padding:4px 16px 16px;background:var(--bg)}.fbody .feats{margin:12px 0 0}
+details.fold>.fbody{padding:4px 16px 16px}.fbody .feats{margin:12px 0 0}
+@media(prefers-reduced-motion:reduce){details.fold>summary::after{transition:none}}
 .livewrap{position:relative;width:100%;height:min(58vh,520px);background:#000;border-radius:10px;overflow:hidden;outline:5px solid transparent;outline-offset:-5px;transition:outline-color .15s;margin-top:12px}
 .livewrap.ok{outline-color:#2e7d32}.livewrap.bad{outline-color:var(--red)}
 #liveV,#liveO{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#liveO{pointer-events:none}
@@ -215,7 +220,7 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 <section class="view on" id="v-home">
 <div class="hero"><p class="hi" id="hello">Good day, teacher!</p>
 <p>Make your own bubble answer sheets, check them with your phone camera, and get scores ready for your class record. Everything stays on this device.</p></div>
-<details class="fold" id="howBox" open><summary><span class="ft">How it works<span class="note">4 steps: Learners, New exam, Scan, Results</span></span></summary><div class="fbody">
+<details class="fold" id="howBox" open><summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></span><span class="ft">How it works<span class="tap"> <span class="note">· 4 steps</span></span></span></summary><div class="fbody">
 <div class="feats">
 <button type="button" class="feat" data-go="learners"><span class="n">1</span><b>Learners</b><span class="d">Add your classes and paste your class list. Each learner gets an ID number in class record order, boys first.</span></button>
 <button type="button" class="feat" data-go="newexam"><span class="n">2</span><b>New exam</b><span class="d">Name the exam, design its multiple-choice sheet and print it as a PDF, 1, 2 or 4 to a page, blank or with names and IDs filled in.</span></button>
@@ -813,7 +818,7 @@ function renderScan(){
   if(!x)return;
   const k=keyed(x);$("keyNote").innerHTML=(k==x.items?`All ${x.items} answers set.`:`<span class="warn">${x.items-k} of ${x.items} answers not set yet.</span> Set them below or scan a sheet shaded with the correct answers.`)+(keyAdj(x)?` ${esc(keyAdj(x))}`:"");
   if(!$("keyGrid").hidden)drawKey(x);
-  const st=statusOf(x);$("missBox").innerHTML=st.ls.length?(st.missing.length?`<details class="fold" id="missD"${missOpen?" open":""}><summary><span class="ft">Not yet scanned: ${st.missing.length}<span class="note">${st.done.length} of ${st.ls.length} scanned. Tap to see who is left.</span></span></summary><div class="fbody">${missingHtml(x,st)}</div></details>`:`<div class="box"><h2 style="margin:0">Everyone is accounted for</h2><p class="note">${st.done.length} of ${st.ls.length} scanned.</p></div>`):"";
+  const st=statusOf(x);$("missBox").innerHTML=st.ls.length?(st.missing.length?`<details class="fold" id="missD"${missOpen?" open":""}><summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 12 0v1M17 8v6M14 11h6"/></svg></span><span class="ft">Not yet scanned: ${st.missing.length}<span class="tap"> <span class="note">· ${st.done.length} of ${st.ls.length} scanned</span></span></span></summary><div class="fbody">${missingHtml(x,st)}</div></details>`:`<div class="box"><h2 style="margin:0">Everyone is accounted for</h2><p class="note">${st.done.length} of ${st.ls.length} scanned.</p></div>`):"";
   $("missD")?.addEventListener("toggle",e=>{if(missOpen!==e.target.open){missOpen=e.target.open;renderScan()}});
 }
 function drawKey(x){$("keyGrid").innerHTML=`<label class="note" style="display:flex;gap:8px;align-items:center;margin:10px 0 0"><input type="checkbox" id="keyMulti" style="width:auto"${multiKey?" checked":""}> Allow more than one correct answer (tap each correct letter)</label><p class="note" style="margin:4px 0 0">★ = bonus item: everyone with a scanned sheet gets the point. Scores update right away.</p><div class="kg">${x.key.map((k,i)=>`<div class="kr"><b>${i+1}</b>${Array.from({length:x.choices},(_,j)=>`<button type="button" data-i="${i}" data-j="${j}" aria-pressed="${acc(x,i).includes(j)}" aria-label="Item ${i+1} ${LETS[j]}">${LETS[j]}</button>`).join("")}<button type="button" class="star" data-i="${i}" data-bonus="1" aria-pressed="${isBonus(x,i)}" aria-label="Item ${i+1} bonus" title="Bonus">★</button></div>`).join("")}</div>`;
@@ -1170,14 +1175,14 @@ function renderResults(){
     <div class="stats" style="margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:10px;margin-bottom:16px">
     ${[["Scanned",`${n} / ${ls.length}`],["Mean",n?mean.toFixed(2):"–"],["MPS",n?(mean/hps*100).toFixed(2):"–"],["SD",n?sd.toFixed(2):"–"],["Highest · lowest",n?`${Math.max(...sc)} · ${Math.min(...sc)}`:"–"]].map(([a,b])=>`<div style="border-bottom:1px solid var(--line);padding:4px 0"><div class="stat">${b}</div><span class="note">${a}</span></div>`).join("")}</div>
     ${keyed(x)<x.items?`<p class="warn">The answer key has ${x.items-keyed(x)} items unset. Scores count only the items with a key.</p>`:""}${keyAdj(x)?`<p class="note">${esc(keyAdj(x))}</p>`:""}
-    <details class="fold" id="rFold"${foldOpen("scores")?" open":""}><summary><span class="ft">Scores and item analysis<span class="note">Each learner's score and every item, ${ls.length} learners, ${x.items} items</span></span></summary><div class="fbody">
+    <details class="fold" id="rFold"${foldOpen("scores")?" open":""}><summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="ft">Scores and item analysis<span class="tap"> <span class="note">· ${ls.length} learners, ${x.items} items</span></span></span></summary><div class="fbody">
     <div class="two halves">
     <div><h2>Scores</h2><div class="scroll"><table class="rtab"><thead><tr><th style="text-align:right">ID</th><th>Name</th><th style="text-align:right">Score</th><th style="text-align:right">%</th></tr></thead><tbody>
     ${male.length?`<tr class="sexrow"><td colspan="4">Male</td></tr>`+male.map(row).join(""):""}${fem.length?`<tr class="sexrow"><td colspan="4">Female</td></tr>`+fem.map(row).join(""):""}</tbody></table></div>
     <div class="btns"><button type="button" class="ghost" id="csvGo">Download scores (CSV)</button></div></div>
     <div><h2>Item analysis</h2><div class="scroll"><table><thead><tr><th style="text-align:right">Item</th><th>Key</th><th style="text-align:right">Correct</th><th style="text-align:right">%</th><th>Mastery</th></tr></thead><tbody>
     ${cnt.map((c,i)=>{const p=n?c/n:0;return`<tr><td class="num">${i+1}</td><td>${isBonus(x,i)?"★ Bonus":keyLabel(x,i)||"–"}</td><td class="num">${c}</td><td class="num">${n?Math.round(p*100):""}</td><td>${n?band(p):""}${isBonus(x,i)?" (bonus)":acc(x,i).length>1?" (2+ answers)":""}</td></tr>`}).join("")}</tbody></table></div></div></div></div></details>
-    <details class="fold" id="repFold"${foldOpen("rep")?" open":""}><summary><span class="ft">Learner reports for parents<span class="note">Save a JPG or PDF report card for each learner</span></span></summary><div class="fbody">
+    <details class="fold" id="repFold"${foldOpen("rep")?" open":""}><summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h6"/></svg></span><span class="ft">Learner reports for parents<span class="tap"> <span class="note">· JPG or PDF</span></span></span></summary><div class="fbody">
     ${repBoxHtml(x)}</div></details>
 `;
   const fname=ext=>`${(x.name||x.title).replace(/[^\w\- ]+/g,"").trim()} ${(S.classes.get(x.cls)?clsName(S.classes.get(x.cls)):x.hd?.cls||"").replace(/[^\w\- ]+/g," ").trim()}.${ext}`.replace(/\s+/g," ");
