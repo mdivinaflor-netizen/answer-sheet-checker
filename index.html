@@ -488,7 +488,8 @@ function scanSheet(g,W,H,L){
   const sw=S[1][0]-S[0][0],sh=S[3][1]-S[0][1],ratio=L.markers[0].s/sw;
   const ox=L.orient.x+L.orient.s/2,oy=L.orient.y+L.orient.s/2;
   const dark=(h,x,y,rad)=>{let s=0,k=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const[u,v]=proj(h,x+dx*rad,y+dy*rad);const xi=Math.round(u),yi=Math.round(v);if(xi<0||yi<0||xi>=W||yi>=H)return 255;s+=g[yi*W+xi];k++}return s/k};
-  let best=null;const n=cand.length;
+  // corner squares are the biggest dark squares: a quad of shaded bubbles (smaller) must not win on a bright orientation spot
+  let best=null;const n=cand.length,big=Math.sqrt(cand[0].a);
   for(let a=0;a<n;a++)for(let b=a+1;b<n;b++)for(let c=b+1;c<n;c++)for(let d=c+1;d<n;d++){
     const q=[cand[a],cand[b],cand[c],cand[d]],sz=q.map(o=>Math.sqrt(o.a));const smax=Math.max(...sz),smin=Math.min(...sz);if(smin<smax*.6)continue;
     const mx=q.reduce((s,o)=>s+o.cx,0)/4,my=q.reduce((s,o)=>s+o.cy,0)/4;q.sort((u,v)=>Math.atan2(u.cy-my,u.cx-mx)-Math.atan2(v.cy-my,v.cx-mx)); // clockwise from left-ish (y down)
@@ -501,7 +502,7 @@ function scanSheet(g,W,H,L){
       const rr=(avg*1.08/wImg)/ratio;if(rr<.6||rr>1.6)continue;
       const h=homography(S,P.map(o=>[o.cx,o.cy]));if(!h)continue;
       const od=dark(h,ox,oy,L.orient.s*.2),bg=dark(h,ox+L.orient.s*1.6,oy+L.orient.s*.2,L.orient.s*.2);
-      const score=wImg*hImg/(W*H)*3-Math.abs(Math.log(ar))*2-Math.abs(Math.log(rr))+(bg-od)/80-(smax-smin)/smax;
+      const score=wImg*hImg/(W*H)*3-Math.abs(Math.log(ar))*2-Math.abs(Math.log(rr))+Math.min(bg-od,70)/80-(smax-smin)/smax+avg/big;
       if(!best||score>best.score)best={score,h,P,od,bg}}}
   if(!best)return{ok:false,err:"corners"};
   if(best.bg-best.od<35)return{ok:false,err:"orient",best};
