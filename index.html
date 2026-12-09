@@ -46,7 +46,17 @@ nav button[hidden]{display:none!important}
 .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:70;min-width:240px;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px;display:flex;flex-direction:column}.menu[hidden]{display:none}
 .menu button{background:none;border:0;color:var(--ink);text-align:left;min-height:46px;padding:0 12px;border-radius:6px;font-size:16px;font-weight:600}.menu button:hover{background:var(--panel)}
 .opts{margin-top:10px;border-top:1px solid var(--line);padding-top:2px}.opts[hidden]{display:none}
-details.fold{border-top:1px solid var(--line);padding:6px 0}details.fold>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:44px;font:700 18px Archivo,sans-serif}details.fold>summary::-webkit-details-marker{display:none}details.fold>summary::before{content:"▸";color:var(--blue);font-size:14px;width:1em}details.fold[open]>summary::before{content:"▾"}details.fold>summary .note{font:400 14px "Public Sans",sans-serif;margin:0;flex-basis:100%;padding-left:calc(1em + 8px)}
+details.fold{border:1.5px solid color-mix(in srgb,var(--blue) 45%,var(--line));border-left:6px solid var(--blue);border-radius:12px;background:var(--panel);margin:16px 0;padding:0;overflow:hidden}
+details.fold>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px 16px;min-height:60px;padding:12px 14px 12px 16px;-webkit-tap-highlight-color:transparent}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary .ft{flex:1;font:700 18px/1.25 Archivo,sans-serif;color:var(--ink)}
+details.fold>summary .ft .note{display:block;font:400 14px/1.35 "Public Sans",sans-serif;margin:2px 0 0}
+details.fold>summary::after{content:"Show ▾";flex:none;background:var(--blue);color:var(--on);font:700 14px "Public Sans",sans-serif;padding:8px 14px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 6px color-mix(in srgb,var(--blue) 35%,transparent)}
+details.fold[open]>summary::after{content:"Hide ▴";background:transparent;color:var(--blue);border:1.5px solid var(--blue);box-shadow:none;padding:6.5px 12.5px}
+details.fold>summary:hover{background:color-mix(in srgb,var(--blue) 8%,var(--panel))}
+details.fold>summary:focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 45%,transparent);outline-offset:-3px}
+details.fold[open]>summary{border-bottom:1px solid var(--line)}
+details.fold>.fbody{padding:4px 16px 16px;background:var(--bg)}.fbody .feats{margin:12px 0 0}
 .livewrap{position:relative;width:100%;height:min(58vh,520px);background:#000;border-radius:10px;overflow:hidden;outline:5px solid transparent;outline-offset:-5px;transition:outline-color .15s;margin-top:12px}
 .livewrap.ok{outline-color:#2e7d32}.livewrap.bad{outline-color:var(--red)}
 #liveV,#liveO{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#liveO{pointer-events:none}
@@ -205,13 +215,13 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 <section class="view on" id="v-home">
 <div class="hero"><p class="hi" id="hello">Good day, teacher!</p>
 <p>Make your own bubble answer sheets, check them with your phone camera, and get scores ready for your class record. Everything stays on this device.</p></div>
-<details class="fold" id="howBox" open><summary>How it works</summary>
+<details class="fold" id="howBox" open><summary><span class="ft">How it works<span class="note">4 steps: Learners, New exam, Scan, Results</span></span></summary><div class="fbody">
 <div class="feats">
 <button type="button" class="feat" data-go="learners"><span class="n">1</span><b>Learners</b><span class="d">Add your classes and paste your class list. Each learner gets an ID number in class record order, boys first.</span></button>
 <button type="button" class="feat" data-go="newexam"><span class="n">2</span><b>New exam</b><span class="d">Name the exam, design its multiple-choice sheet and print it as a PDF, 1, 2 or 4 to a page, blank or with names and IDs filled in.</span></button>
 <button type="button" class="feat" data-go="scan"><span class="n">3</span><b>Scan</b><span class="d">Pick the exam and tap Live scan. Hold each sheet under the camera and its score saves by itself.</span></button>
 <button type="button" class="feat" data-go="results"><span class="n">4</span><b>Results</b><span class="d">See the mean, MPS and item analysis, and copy scores straight into your E-Class Record.</span></button>
-</div></details>
+</div></div></details>
 <div id="bkWarn"></div>
 <h2>Recent exams</h2>
 <div id="homeEx" class="hx"></div>
@@ -803,7 +813,7 @@ function renderScan(){
   if(!x)return;
   const k=keyed(x);$("keyNote").innerHTML=(k==x.items?`All ${x.items} answers set.`:`<span class="warn">${x.items-k} of ${x.items} answers not set yet.</span> Set them below or scan a sheet shaded with the correct answers.`)+(keyAdj(x)?` ${esc(keyAdj(x))}`:"");
   if(!$("keyGrid").hidden)drawKey(x);
-  const st=statusOf(x);$("missBox").innerHTML=st.ls.length?(st.missing.length?`<div class="box"><details id="missD"${missOpen?" open":""} style="padding:0;border:0"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center"><h2 style="margin:0">Not yet scanned: ${st.missing.length} <span class="note" style="font-weight:400">· ${missOpen?"hide":"show names"}</span></h2></summary><p class="note" style="margin-top:0">${st.done.length} of ${st.ls.length} scanned. This list gets shorter as you scan.</p>${missingHtml(x,st)}</details></div>`:`<div class="box"><h2 style="margin:0">Everyone is accounted for</h2><p class="note">${st.done.length} of ${st.ls.length} scanned.</p></div>`):"";
+  const st=statusOf(x);$("missBox").innerHTML=st.ls.length?(st.missing.length?`<details class="fold" id="missD"${missOpen?" open":""}><summary><span class="ft">Not yet scanned: ${st.missing.length}<span class="note">${st.done.length} of ${st.ls.length} scanned. Tap to see who is left.</span></span></summary><div class="fbody">${missingHtml(x,st)}</div></details>`:`<div class="box"><h2 style="margin:0">Everyone is accounted for</h2><p class="note">${st.done.length} of ${st.ls.length} scanned.</p></div>`):"";
   $("missD")?.addEventListener("toggle",e=>{if(missOpen!==e.target.open){missOpen=e.target.open;renderScan()}});
 }
 function drawKey(x){$("keyGrid").innerHTML=`<label class="note" style="display:flex;gap:8px;align-items:center;margin:10px 0 0"><input type="checkbox" id="keyMulti" style="width:auto"${multiKey?" checked":""}> Allow more than one correct answer (tap each correct letter)</label><p class="note" style="margin:4px 0 0">★ = bonus item: everyone with a scanned sheet gets the point. Scores update right away.</p><div class="kg">${x.key.map((k,i)=>`<div class="kr"><b>${i+1}</b>${Array.from({length:x.choices},(_,j)=>`<button type="button" data-i="${i}" data-j="${j}" aria-pressed="${acc(x,i).includes(j)}" aria-label="Item ${i+1} ${LETS[j]}">${LETS[j]}</button>`).join("")}<button type="button" class="star" data-i="${i}" data-bonus="1" aria-pressed="${isBonus(x,i)}" aria-label="Item ${i+1} bonus" title="Bonus">★</button></div>`).join("")}</div>`;
@@ -1121,9 +1131,9 @@ let repWho=null;
 function renderRepPreview(x){const st=examStats(x),pv=$("repPrev");if(!pv)return;const l=S.learners.get(repWho);
   if(!l||!st.rs.has(l.id)){pv.innerHTML="";return}
   const{c}=reportCanvas(x,l,st);c.style.cssText="width:100%;max-width:640px;height:auto;display:block;margin:10px auto 0;border:1px solid var(--line);border-radius:4px;background:#fff";pv.innerHTML="";pv.appendChild(c)}
-function repBoxHtml(x){const st=examStats(x);if(!st.n)return`<div class="dlbar"><div><b>Learner reports for parents</b><span class="note"> Scan some sheets first.</span></div></div>`;
+function repBoxHtml(x){const st=examStats(x);if(!st.n)return`<p class="note">Scan some sheets first.</p>`;
   if(!st.done.some(l=>l.id==repWho))repWho=st.done[0].id;
-  return`<div class="dlbar" id="repBox" style="display:block"><b>Learner reports for parents</b><span class="note"> One page per learner: score, class average, every item, and the items to review at home. No other learner's name is shown.</span>
+  return`<div id="repBox" style="padding-top:8px"><span class="note">One page per learner: score, class average, every item, and the items to review at home. No other learner's name is shown.</span>
   <div class="rpick" style="margin:10px 0 0"><div><label for="repSel">Learner</label><select id="repSel">${st.done.map(l=>`<option value="${esc(l.id)}"${l.id==repWho?" selected":""}>${esc(l.lid)} · ${esc(l.name)}</option>`).join("")}</select></div></div>
   <div class="btns"><button type="button" data-rep="jpg">Save JPG</button><button type="button" data-rep="pdf">Save PDF</button><button type="button" class="ghost" id="repShow">Show preview</button></div>
   <div class="btns" style="border-top:1px solid var(--line);padding-top:12px"><span class="note" style="flex-basis:100%">Whole class (${st.n} scanned learner${st.n==1?"":"s"}), for card day:</span><button type="button" data-repall="pdf">Save all as one PDF</button><button type="button" class="ghost" data-repall="jpg">Save all as JPG</button></div>
@@ -1160,15 +1170,15 @@ function renderResults(){
     <div class="stats" style="margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:10px;margin-bottom:16px">
     ${[["Scanned",`${n} / ${ls.length}`],["Mean",n?mean.toFixed(2):"–"],["MPS",n?(mean/hps*100).toFixed(2):"–"],["SD",n?sd.toFixed(2):"–"],["Highest · lowest",n?`${Math.max(...sc)} · ${Math.min(...sc)}`:"–"]].map(([a,b])=>`<div style="border-bottom:1px solid var(--line);padding:4px 0"><div class="stat">${b}</div><span class="note">${a}</span></div>`).join("")}</div>
     ${keyed(x)<x.items?`<p class="warn">The answer key has ${x.items-keyed(x)} items unset. Scores count only the items with a key.</p>`:""}${keyAdj(x)?`<p class="note">${esc(keyAdj(x))}</p>`:""}
-    <details class="fold" id="rFold"${foldOpen("scores")?" open":""}><summary>Scores and item analysis <span class="note">${ls.length} learners, ${x.items} items</span></summary>
+    <details class="fold" id="rFold"${foldOpen("scores")?" open":""}><summary><span class="ft">Scores and item analysis<span class="note">Each learner's score and every item, ${ls.length} learners, ${x.items} items</span></span></summary><div class="fbody">
     <div class="two halves">
     <div><h2>Scores</h2><div class="scroll"><table class="rtab"><thead><tr><th style="text-align:right">ID</th><th>Name</th><th style="text-align:right">Score</th><th style="text-align:right">%</th></tr></thead><tbody>
     ${male.length?`<tr class="sexrow"><td colspan="4">Male</td></tr>`+male.map(row).join(""):""}${fem.length?`<tr class="sexrow"><td colspan="4">Female</td></tr>`+fem.map(row).join(""):""}</tbody></table></div>
     <div class="btns"><button type="button" class="ghost" id="csvGo">Download scores (CSV)</button></div></div>
     <div><h2>Item analysis</h2><div class="scroll"><table><thead><tr><th style="text-align:right">Item</th><th>Key</th><th style="text-align:right">Correct</th><th style="text-align:right">%</th><th>Mastery</th></tr></thead><tbody>
-    ${cnt.map((c,i)=>{const p=n?c/n:0;return`<tr><td class="num">${i+1}</td><td>${isBonus(x,i)?"★ Bonus":keyLabel(x,i)||"–"}</td><td class="num">${c}</td><td class="num">${n?Math.round(p*100):""}</td><td>${n?band(p):""}${isBonus(x,i)?" (bonus)":acc(x,i).length>1?" (2+ answers)":""}</td></tr>`}).join("")}</tbody></table></div></div></div></details>
-    <details class="fold" id="repFold"${foldOpen("rep")?" open":""}><summary>Learner reports for parents <span class="note">JPG or PDF, one page per learner</span></summary>
-    ${repBoxHtml(x)}</details>
+    ${cnt.map((c,i)=>{const p=n?c/n:0;return`<tr><td class="num">${i+1}</td><td>${isBonus(x,i)?"★ Bonus":keyLabel(x,i)||"–"}</td><td class="num">${c}</td><td class="num">${n?Math.round(p*100):""}</td><td>${n?band(p):""}${isBonus(x,i)?" (bonus)":acc(x,i).length>1?" (2+ answers)":""}</td></tr>`}).join("")}</tbody></table></div></div></div></div></details>
+    <details class="fold" id="repFold"${foldOpen("rep")?" open":""}><summary><span class="ft">Learner reports for parents<span class="note">Save a JPG or PDF report card for each learner</span></span></summary><div class="fbody">
+    ${repBoxHtml(x)}</div></details>
 `;
   const fname=ext=>`${(x.name||x.title).replace(/[^\w\- ]+/g,"").trim()} ${(S.classes.get(x.cls)?clsName(S.classes.get(x.cls)):x.hd?.cls||"").replace(/[^\w\- ]+/g," ").trim()}.${ext}`.replace(/\s+/g," ");
   $("xlsGo").onclick=()=>{const B=v=>({v,b:1}),title=[x.name||x.title,subj,cO?clsName(cO):x.hd?.cls,cO?.sy?"SY "+cO.sy:"","exported "+today].filter(Boolean).join(" · ");
