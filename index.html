@@ -69,8 +69,8 @@ tr.sexrow td{background:var(--panel);font-weight:700;font-size:14px}
 .res canvas{width:100%;height:auto;border-radius:6px;border:1px solid var(--line);background:#fff}
 .big{font:800 clamp(34px,5vw,48px)/1 Archivo,sans-serif}
 .okc{color:light-dark(#2e7d32,#81c784)}
-.kg{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:4px 10px;margin-top:10px}
-.kr{display:flex;align-items:center;gap:4px}
+.kg{columns:2 132px;column-gap:14px;margin-top:10px}
+.kr{display:flex;align-items:center;gap:4px;break-inside:avoid;padding:2px 0}
 .kr b{width:2.2em;text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
 .kr button,.fix button{min-height:32px;min-width:30px;padding:0 6px;border-radius:50%;background:var(--bg);color:var(--ink);border-color:var(--line);font-size:13px}
 .kr button[aria-pressed=true],.fix button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -81,9 +81,13 @@ tr.sexrow td{background:var(--panel);font-weight:700;font-size:14px}
 .copyrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
 .copyrow .box{margin:0}
 .where code{background:var(--hi);color:#13213a;padding:0 4px;border-radius:3px;font-weight:700}
+.alert{border-left:5px solid;border-radius:6px;padding:10px 12px;margin:10px 0;font-size:15px}
+.alert.bad{border-color:var(--red);background:color-mix(in srgb,var(--red) 10%,var(--bg))}
+.alert.dup{border-color:#f5a400;background:color-mix(in srgb,#f5a400 14%,var(--bg))}
+.alert .btns{margin-top:8px}
 @media(max-width:700px){.res{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}.sheetwrap{position:static}.sync{margin-left:0;width:100%}}
-@media(max-width:600px){table{font-size:14px}th,td{padding:6px 4px}}
+@media(max-width:600px){nav button{padding:0 8px;font-size:15px}header{gap:4px 16px}h1{font-size:24px}table{font-size:14px}th,td{padding:6px 4px}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 </head>
@@ -549,33 +553,50 @@ function overlay(c,L,r,x,ans){const cx=c.getContext("2d");const pr=(a,b)=>proj(r
   cx.strokeStyle="#1f4fbf";for(const b of L.id){if(b.box||r.idDigits[b.d]!==b.v)continue;const[u,v]=pr(b.x,b.y);cx.beginPath();cx.arc(u,v,px*1.2,0,7);cx.stroke()}}
 async function scanFiles(files,mode){
   const x=S.exams.get(curX);if(!x)return;const out=$("scanOut");
-  for(const f of files){out.innerHTML=`<p class="note">Reading ${esc(f.name||"photo")}…</p>`;let res;
+  const log=[];for(const f of files){out.innerHTML=`<p class="note">Reading ${esc(f.name||"photo")}…</p>`;let res;
     try{res=await readPhoto(f,x)}catch(e){out.innerHTML=`<p class="warn">That photo could not be opened.</p>`;continue}
-    const{r,c,L}=res;if(!r.ok){out.innerHTML=`<p class="warn">${FAIL[r.err]||FAIL.corners}</p>`;continue}
+    const{r,c,L}=res;if(!r.ok){out.innerHTML=`<p class="warn">${FAIL[r.err]||FAIL.corners}</p>`;log.push({t:"bad",m:`${f.name||"Photo"}: corner squares not found. Retake it.`});continue}
     if(mode=="key"){const key=r.answers.map(a=>a>=0?a:-1);put("exams",{...x,key});const miss=key.filter(k=>k<0).length;
       out.innerHTML=`<p class="note">Answer key read from the photo.${miss?` <span class="warn">${miss} items had no single answer; set them in the key below.</span>`:""} Check it below before scanning learners.</p>`;$("keyGrid").hidden=false;$("keyToggle").textContent="Hide key";render();continue}
-    showResult(x,r,c,L,f)}}
+    const st=showResult(x,r,c,L,files.length>1);if(files.length>1&&st)log.push(st)}
+  if(files.length>1){const bad=log.filter(l=>l.t!="ok");out.innerHTML=`<p class="note"><b>${log.filter(l=>l.t=="ok").length} of ${files.length} sheets saved.</b>${bad.length?" Check these:":""}</p>`+bad.map(l=>`<div class="alert ${l.t}">${esc(l.m)}</div>`).join("")}}
 function learnersFor(x){return learnersOf(x.cls).sort((a,b)=>(a.sex==b.sex?0:a.sex=="M"?-1:1)||(+a.lid)-(+b.lid))}
-function showResult(x,r,c,L){
+const fmtT=t=>{try{return new Date(t).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}catch(e){return""}};
+function showResult(x,r,c,L,batch){
   const ls=learnersFor(x);let who=r.id!=null?ls.find(l=>+l.lid===r.id):null;const ans=[...r.answers];
+  // where else does this ID live?
+  const other=!who&&r.id!=null?[...S.learners.values()].find(l=>+l.lid===r.id&&l.cls!==x.cls):null;
+  const prevOf=()=>who?S.results.get(x.id+"_"+who.id):null;
+  let prev=prevOf(),dup=!!prev,decided=!dup;
   const draw=()=>{const cc=document.createElement("canvas");cc.width=c.width;cc.height=c.height;cc.getContext("2d").drawImage(c,0,0);overlay(cc,L,r,x,ans);return cc};
-  const save=()=>{if(!who)return;const id=x.id+"_"+who.id,had=S.results.has(id);put("results",{id,exam:x.id,learner:who.id,lid:who.lid,name:who.name,answers:ans.map(a=>a>=0?a:-1),flags:ans.map(a=>a<0?a:0),score:scoreOf(ans,x.key),n:x.items});return had};
-  const paint=(note)=>{const sc=scoreOf(ans,x.key),issues=ans.map((a,i)=>[a,i]).filter(([a])=>a<0);
-    $("scanOut").innerHTML=`<div class="res"><div id="ovl"></div><div>
-      ${who?`<div class="note" style="margin:0">ID ${esc(who.lid)}</div><h2 style="margin:2px 0 6px">${esc(who.name)}</h2>`:`<p class="warn" style="margin-top:0">${r.id!=null?`ID ${r.id} is not in this class.`:"The Learner ID could not be read."} Pick the learner:</p><select id="whoSel"><option value="">Choose…</option>${ls.map(l=>`<option value="${esc(l.id)}">${esc(l.lid)} · ${esc(l.name)}</option>`).join("")}</select>`}
-      <div class="big ${who?"okc":""}">${sc}<span style="font-size:.5em;color:var(--mute)"> / ${keyed(x)||x.items}</span></div>
+  const save=()=>{if(!who)return;const id=x.id+"_"+who.id;put("results",{id,exam:x.id,learner:who.id,lid:who.lid,name:who.name,answers:ans.map(a=>a>=0?a:-1),flags:ans.map(a=>a<0?a:0),score:scoreOf(ans,x.key),n:x.items})};
+  const out=$("scanOut");
+  const paint=(note)=>{const sc=scoreOf(ans,x.key),issues=ans.map((a,i)=>[a,i]).filter(([a])=>a<0),hps=keyed(x)||x.items;
+    let alert="";
+    if(!who&&r.id!=null)alert=`<div class="alert bad"><b>Not part of this section.</b> ID ${esc(r.id)} ${other?`belongs to ${esc(other.name)} in ${esc(clsName(S.classes.get(other.cls))||"another class")}`:"is not in this class list"}. This sheet was not saved. Check that it's the right paper, or pick the learner below if the ID was shaded wrong.</div>`;
+    else if(!who)alert=`<div class="alert bad"><b>The Learner ID could not be read.</b> Pick the learner below to save this sheet.</div>`;
+    else if(dup&&!decided)alert=`<div class="alert dup"><b>Already scanned.</b> ${esc(who.name)} already has a score of ${scoreOf(prev.answers,x.key)} / ${hps}${prev.at?`, scanned ${esc(fmtT(prev.at))}`:""}. This new scan reads ${sc}. It has not been saved.<div class="btns"><button type="button" id="dupNew">Replace with this scan</button><button type="button" class="ghost" id="dupKeep">Keep the earlier score</button></div></div>`;
+    out.innerHTML=`${alert}<div class="res"><div id="ovl"></div><div>
+      ${who?`<div class="note" style="margin:0">ID ${esc(who.lid)}</div><h2 style="margin:2px 0 6px">${esc(who.name)}</h2>`:`<label for="whoSel">Learner</label><select id="whoSel"><option value="">Choose…</option>${ls.map(l=>`<option value="${esc(l.id)}">${esc(l.lid)} · ${esc(l.name)}</option>`).join("")}</select>`}
+      <div class="big ${who&&decided?"okc":""}">${sc}<span style="font-size:.5em;color:var(--mute)"> / ${hps}</span></div>
       ${keyed(x)<x.items?`<p class="warn">The answer key isn't complete, so this score isn't final.</p>`:""}
       ${note?`<p class="note">${note}</p>`:""}
       ${issues.length?`<p class="note"><b>${issues.length} item${issues.length>1?"s":""} to check</b> (blank or more than one shaded). Tap the answer you see, or leave it blank:</p>`+issues.map(([a,i])=>`<div class="fix"><b>${i+1}</b>${Array.from({length:x.choices},(_,j)=>`<button type="button" data-i="${i}" data-j="${j}">${LETS[j]}</button>`).join("")}<span class="tag">${a==-2?"more than one":"blank"}</span></div>`).join(""):`<p class="note">Every item read clearly.</p>`}
       <div class="btns"><button type="button" id="nextGo">Scan next sheet</button></div>
       <p class="note">Green: correct. Red: wrong, with the right answer in yellow. Dots: blank or double.</p></div></div>`;
-    const ov=$("ovl");ov.appendChild(draw());
-    $("whoSel")?.addEventListener("change",e=>{who=ls.find(l=>l.id==e.target.value)||null;if(who){const had=save();paint(had?"Saved, replacing this learner's earlier scan.":"Saved.")}});
-    $("scanOut").querySelectorAll(".fix button").forEach(b=>b.addEventListener("click",()=>{ans[+b.dataset.i]=+b.dataset.j;if(who)save();paint("Updated and saved.")}));
+    $("ovl").appendChild(draw());
+    $("whoSel")?.addEventListener("change",e=>{who=ls.find(l=>l.id==e.target.value)||null;if(!who)return;prev=prevOf();dup=!!prev;decided=!dup;if(decided){save();paint("Saved.")}else paint()});
+    $("dupNew")?.addEventListener("click",()=>{decided=true;save();paint("Saved, replacing the earlier score.")});
+    $("dupKeep")?.addEventListener("click",()=>{out.innerHTML=`<p class="note">Kept the earlier score for ${esc(who.name)}. This scan was discarded.</p><div class="btns"><button type="button" id="nextGo">Scan next sheet</button></div>`;$("nextGo").addEventListener("click",()=>$("cam").click())});
+    out.querySelectorAll(".fix button").forEach(b=>b.addEventListener("click",()=>{ans[+b.dataset.i]=+b.dataset.j;if(who&&decided){save();paint("Updated and saved.")}else paint()}));
     $("nextGo").addEventListener("click",()=>$("cam").click());
     renderRecent(x)};
-  let note="";if(who){note=save()?"Saved, replacing this learner's earlier scan.":"Saved."}
-  paint(note);
+  let status;
+  if(!who)status=r.id!=null?{t:"bad",m:`ID ${r.id}: not part of this section${other?` (${other.name})`:""}. Not saved.`}:{t:"bad",m:"Learner ID unreadable. Not saved."};
+  else if(dup){if(batch){status={t:"dup",m:`${who.name}: already scanned (${scoreOf(prev.answers,x.key)}). New scan reads ${scoreOf(ans,x.key)}. Kept the earlier score.`}}}
+  else{save();status={t:"ok",m:`${who.name}: ${scoreOf(ans,x.key)} / ${keyed(x)||x.items} saved.`}}
+  if(!batch){paint(status?.t=="ok"?"Saved.":"");out.scrollIntoView({block:"start"});if(status&&status.t!="ok")toast(status.t=="dup"?"Already scanned":"Not part of this section")}
+  return status;
 }
 function renderRecent(x){const rs=[...S.results.values()].filter(r=>r.exam==x.id).sort((a,b)=>(b.at||0)-(a.at||0));const total=learnersFor(x).length;
   $("recent").innerHTML=rs.length?`<div class="box"><h2>Scanned ${rs.length} of ${total}</h2><div class="scroll"><table><tbody>${rs.slice(0,8).map(r=>`<tr><td class="num">${esc(r.lid)}</td><td>${esc(r.name)}</td><td class="num"><b>${scoreOf(r.answers,x.key)}</b> / ${keyed(x)||x.items}</td></tr>`).join("")}</tbody></table></div>${rs.length>8?`<p class="note">See all on the Results tab.</p>`:""}</div>`:""}
