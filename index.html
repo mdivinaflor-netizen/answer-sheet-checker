@@ -581,7 +581,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="
 window.addEventListener("pagehide",()=>{if(!S.cloud)idbFlush()});
 (async()=>{
   await loadStore();
-  try{navigator.storage?.persist?.()}catch(e){}
+  try{navigator.storage?.persist?.()?.catch?.(()=>{})}catch(e){}
   let db=null,user=null,me=null;
   try{[db,user]=await Promise.all([window.claude?.use?.("db"),window.claude?.use?.("user")]);me=user?await user.id():null}catch(e){}
   if(!db||!me){setSync("Saved in "+WHERE+". Tap Backup to copy or move it.");S.ready=true;const o=orphans();if(o.length)await delMany(o);else render();return}
@@ -1131,7 +1131,7 @@ document.querySelector("nav").addEventListener("click",e=>{const b=e.target.clos
 const h0=location.hash.slice(1);if(h0)document.querySelector(`nav button[data-v="${h0}"]`)?.click();
 render();
 // offline: keep a copy of the app on this device (only on the real website, not inside Claude)
-if("serviceWorker" in navigator&&(location.protocol=="https:"||location.hostname=="localhost")&&!window.claude){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
+try{if("serviceWorker" in navigator&&(location.protocol=="https:"||location.hostname=="localhost")&&!window.claude){window.addEventListener("load",()=>{try{navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}})}}catch(e){}
 }
 </script>
 </body>
