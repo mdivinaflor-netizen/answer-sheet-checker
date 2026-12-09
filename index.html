@@ -96,6 +96,7 @@ tr.sexrow td{background:var(--panel);font-weight:700;font-size:14px}
 .rtab td.v{text-align:right;font-weight:700}
 .dlbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:10px;padding:12px 16px;margin-bottom:16px}
 .dlbar>div{flex:1 1 260px}
+.linkbtn{background:none;border:0;padding:0;min-height:0;color:var(--blue);font:inherit;text-align:left;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .dlbar button{white-space:normal;text-align:center;padding:8px 16px}
 .efilter{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) auto;gap:4px 14px;max-width:900px;margin-bottom:10px}.efilter label{margin-top:0}
 @media(max-width:700px){.efilter{grid-template-columns:minmax(0,1fr)}}
@@ -852,7 +853,7 @@ let curR=null;
 const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 const crc32=b=>{let c=~0;for(let i=0;i<b.length;i++)c=CRCT[(c^b[i])&255]^(c>>>8);return(~c)>>>0};
 function zipStore(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;
-  for(const[name,str]of files){const nb=enc.encode(name),db=enc.encode(str),crc=crc32(db);
+  for(const[name,str]of files){const nb=enc.encode(name),db=typeof str=="string"?enc.encode(str):str,crc=crc32(db);
     const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);h.setUint32(14,crc,true);h.setUint32(18,db.length,true);h.setUint32(22,db.length,true);h.setUint16(26,nb.length,true);
     parts.push(new Uint8Array(h.buffer),nb,db);
     const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x800,true);c.setUint32(16,crc,true);c.setUint32(20,db.length,true);c.setUint32(24,db.length,true);c.setUint16(28,nb.length,true);c.setUint32(42,off,true);
@@ -869,6 +870,136 @@ function xlsx(sheets){const X=v=>String(v).replace(/[&<>"]/g,c=>({"&":"&amp;","<
     ["xl/styles.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
     ...sheets.map((sh,i)=>[`xl/worksheets/sheet${i+1}.xml`,sheetXml(sh)])];
   return zipStore(files)}
+// ================= learner reports for parents (one page per learner; JPG or PDF) =================
+const MASTERY=[[0,"Absolutely No Mastery"],[.05,"Very Low Mastery"],[.15,"Low Mastery"],[.35,"Average Mastery"],[.66,"Moving Towards Mastery"],[.86,"Closely Approximating Mastery"],[.96,"Mastered"]];
+const masteryOf=p=>{let b=MASTERY[0];for(const z of MASTERY)if(p>=z[0]-1e-9)b=z;return b[1]};
+function examStats(x){const ls=learnersFor(x),rs=new Map([...S.results.values()].filter(r=>r.exam==x.id).map(r=>[r.learner,r])),done=ls.filter(l=>rs.has(l.id));
+  const hps=keyed(x)||x.items,sc=done.map(l=>scoreOf(rs.get(l.id).answers,x)),n=sc.length,mean=n?sc.reduce((a,b)=>a+b,0)/n:0;
+  const cnt=Array(x.items).fill(0);for(const l of done)rs.get(l.id).answers.forEach((a,i)=>{if(isBonus(x,i)||acc(x,i).includes(a))cnt[i]++});
+  return{ls,rs,done,hps,n,mean,cnt}}
+const RPX=6; // pixels per mm (about 150 dpi)
+function drawReport(cx,x,l,st,PW){
+  const k=RPX,M=14,R=PW-M,C={ink:"#13213a",mute:"#5a667d",line:"#d9e0ec",panel:"#f4f7fc",blue:"#1f4fbf",green:"#1b7f3b",red:"#c62828",redBg:"#fdecec",amber:"#b26a00"};
+  const font=(sz,b)=>{cx.font=`${b?"700":"400"} ${sz*k}px Helvetica, Arial, sans-serif`};
+  const T=(s,X,Y,sz,o={})=>{font(sz,o.b);cx.fillStyle=o.c||C.ink;cx.textAlign=o.a||"left";cx.textBaseline="alphabetic";cx.fillText(String(s),X*k,Y*k)};
+  const W=(s,sz,b)=>{font(sz,b);return cx.measureText(String(s)).width/k};
+  const fit=(s,max,sz,b)=>{s=String(s);if(W(s,sz,b)<=max)return s;while(s.length>1&&W(s+"…",sz,b)>max)s=s.slice(0,-1);return s+"…"};
+  const box=(X,Y,w,h,fill,stroke,lw=.3)=>{if(fill){cx.fillStyle=fill;cx.fillRect(X*k,Y*k,w*k,h*k)}if(stroke){cx.strokeStyle=stroke;cx.lineWidth=lw*k;cx.strokeRect(X*k,Y*k,w*k,h*k)}};
+  const line=(x1,y1,x2,y2,c=C.line,lw=.3)=>{cx.strokeStyle=c;cx.lineWidth=lw*k;cx.beginPath();cx.moveTo(x1*k,y1*k);cx.lineTo(x2*k,y2*k);cx.stroke()};
+  const tick=(X,Y,s)=>{cx.strokeStyle=C.green;cx.lineWidth=.55*k;cx.lineCap="round";cx.beginPath();cx.moveTo((X-s*.45)*k,(Y)*k);cx.lineTo((X-s*.1)*k,(Y+s*.35)*k);cx.lineTo((X+s*.5)*k,(Y-s*.45)*k);cx.stroke()};
+  const cross=(X,Y,s)=>{cx.strokeStyle=C.red;cx.lineWidth=.55*k;cx.lineCap="round";cx.beginPath();cx.moveTo((X-s*.38)*k,(Y-s*.38)*k);cx.lineTo((X+s*.38)*k,(Y+s*.38)*k);cx.moveTo((X+s*.38)*k,(Y-s*.38)*k);cx.lineTo((X-s*.38)*k,(Y+s*.38)*k);cx.stroke()};
+  const r=st.rs.get(l.id),ans=r?r.answers:[],cO=S.classes.get(x.cls),score=scoreOf(ans,x),pct=st.hps?score/st.hps:0,cpct=st.hps?st.mean/st.hps:0;
+  const subj=x.subject||x.hd?.subject||"",cls=cO?clsName(cO):x.hd?.cls||"",school=x.hd?.school||"";
+  const ansL=a=>a>=0?LETS[a]:a==-2?"2+":"–";
+  let y=M;
+  // header
+  if(school){T(fit(school,R-M-55,3.4),M,y+3,3.4,{c:C.mute});}
+  T(new Date().toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"}),R,y+3,3.2,{c:C.mute,a:"right"});
+  y+=school?10:8;T("Learner's Test Report",M,y,7,{b:1,c:C.blue});
+  y+=6;T(fit([subj,x.name||x.title].filter(Boolean).join(" · "),R-M,4,1),M,y,4,{b:1});
+  y+=5;T(fit([cls,cO?.sy?"SY "+cO.sy:"",x.items+" items"].filter(Boolean).join(" · "),R-M,3.4),M,y,3.4,{c:C.mute});
+  y+=4;line(M,y,R,y,C.blue,.6);
+  // learner
+  y+=7;T("Learner",M,y,3.2,{c:C.mute});T(fit(l.name,R-M-40,5.2,1),M+18,y,5.2,{b:1});T("ID "+l.lid,R,y,3.6,{c:C.mute,a:"right"});
+  // score card
+  y+=6;const cardH=r?32:16;box(M,y,R-M,cardH,C.panel,C.line);
+  if(!r){T("This learner's answer sheet has not been scanned yet.",M+5,y+9.5,4,{b:1,c:C.amber});return y+cardH}
+  T("Score",M+5,y+7,3.2,{c:C.mute});
+  font(13,1);const sw=cx.measureText(String(score)).width/k;T(score,M+5,y+19,13,{b:1});T(" / "+st.hps,M+5+sw,y+19,6,{c:C.mute,b:1});
+  T(Math.round(pct*100)+"%",M+5,y+27,5,{b:1,c:C.blue});T(masteryOf(pct),M+5+W(Math.round(pct*100)+"%",5,1)+3,y+27,3.4);
+  const bx=M+(R-M)*.5,bw=R-bx-6;
+  const bar=(Y,label,p,col)=>{T(label,bx,Y,3.2,{c:C.mute});box(bx,Y+1.6,bw,4,"#ffffff",C.line,.25);box(bx,Y+1.6,Math.max(.4,bw*Math.min(1,p)),4,col);T(Math.round(p*100)+"%",bx+bw,Y,3.2,{b:1,a:"right"})};
+  bar(y+8,"This learner",pct,C.blue);
+  bar(y+19,`Class average: ${st.mean.toFixed(1)} / ${st.hps} (${st.n} learner${st.n==1?"":"s"} took the test)`,cpct,"#8a96ab");
+  y+=cardH;
+  const adj=[];if(keyed(x)<x.items)adj.push(`${x.items-keyed(x)} item${x.items-keyed(x)>1?"s have":" has"} no answer key and ${x.items-keyed(x)>1?"are":"is"} not counted.`);if(keyAdj(x))adj.push(keyAdj(x));
+  if(adj.length){y+=4.5;T(fit(adj.join(" "),R-M,3,0),M,y,3,{c:C.mute})}
+  // item by item
+  y+=9;T("Answers, item by item",M,y,4.4,{b:1});
+  {let lx=R;const leg=[["2+ = more than one shaded",null],["– = blank",null],["wrong","x"],["correct","t"]];for(const[s,m]of leg){const w=W(s,3,0);T(s,lx,y,3,{c:C.mute,a:"right"});lx-=w;if(m){lx-=4;m=="t"?tick(lx,y-1,3):cross(lx,y-1,3);lx-=3}else lx-=4}}
+  y+=3;const n=x.items,maxCols=Math.max(1,Math.floor((R-M+3)/31));let rows=Math.max(Math.ceil(n/maxCols),Math.min(n,10));const cols=Math.ceil(n/rows);rows=Math.ceil(n/cols);
+  const cw=(R-M+3)/cols-3,rh=5.4;
+  for(let c=0;c<cols;c++){const X=M+c*(cw+3);T("No.",X+7,y+3.6,2.8,{c:C.mute,a:"right"});T("Answer",X+9,y+3.6,2.8,{c:C.mute});T("Key",X+cw*.62,y+3.6,2.8,{c:C.mute});line(X,y+5,X+cw,y+5,C.line,.3)}
+  const gy=y+5;
+  for(let i=0;i<n;i++){const c=Math.floor(i/rows),rr=i%rows,X=M+c*(cw+3),Y=gy+rr*rh,on=itemOn(x,i),ok=on&&(isBonus(x,i)||acc(x,i).includes(ans[i]));
+    if(on&&!ok)box(X,Y,cw,rh,C.redBg);line(X,Y+rh,X+cw,Y+rh,"#eef1f6",.25);
+    T(i+1,X+7,Y+3.9,3.4,{b:1,a:"right"});T(ansL(ans[i]),X+11.5,Y+3.9,3.4,{a:"center",b:on&&!ok,c:on&&!ok?C.red:C.ink});
+    T(isBonus(x,i)?"★":on?keyLabel(x,i):"–",X+cw*.62+2.2,Y+3.9,3.4,{a:"center",c:C.mute});
+    if(on)ok?tick(X+cw-3,Y+2.6,3.2):cross(X+cw-3,Y+2.7,3)}
+  y=gy+rows*rh;
+  // items to review
+  const missed=[];for(let i=0;i<n;i++)if(itemOn(x,i)&&!isBonus(x,i)&&!acc(x,i).includes(ans[i]))missed.push({i,p:st.n?st.cnt[i]/st.n:0});
+  missed.sort((a,b)=>b.p-a.p||a.i-b.i);
+  y+=10;T("Items to review at home",M,y,4.4,{b:1});
+  if(!missed.length){y+=7;T("No items missed. Excellent work!",M,y,3.8,{b:1,c:C.green})}
+  else{const A=missed.filter(m=>m.p>=.75),B=missed.filter(m=>m.p<.75);
+    const group=(list,title,note)=>{if(!list.length)return;y+=6.5;T(title,M,y,3.6,{b:1});y+=4.2;T(note,M,y,3,{c:C.mute});y+=1.5;
+      const cw2=(R-M-6)/2,half=Math.ceil(list.length/2);
+      list.forEach((m,j)=>{const c=j<half?0:1,X=M+c*(cw2+6),Y=y+(j%half)*5.2+4;const a=ans[m.i];
+        T("Item "+(m.i+1),X,Y,3.4,{b:1});T(fit(`${a>=0?"answered "+LETS[a]:a==-2?"shaded more than one":"left blank"}, correct: ${keyLabel(x,m.i)}`,cw2-42,3.2),X+14,Y,3.2);
+        T(Math.round(m.p*100)+"% of class got it",X+cw2,Y,3,{c:C.mute,a:"right"})});
+      y+=half*5.2+1.5};
+    group(A,`Review these first (${A.length})`,"Most classmates (75% or more) got these right, so these may need extra practice at home.");
+    group(B,`Also missed (${B.length})`,"Fewer classmates got these right. The teacher may review these with the whole class.")}
+  // notes and signatures
+  y+=8;T("Teacher's notes",M,y,3.6,{b:1});for(let j=1;j<=3;j++)line(M,y+j*7,R,y+j*7,C.line,.3);y+=3*7+14;
+  const sw2=(R-M-14)/2;line(M,y,M+sw2,y,C.ink,.3);line(R-sw2,y,R,y,C.ink,.3);T("Teacher's signature over printed name",M,y+4,3,{c:C.mute});T("Parent or guardian's signature / date",R-sw2,y+4,3,{c:C.mute});
+  return y+6}
+function reportCanvas(x,l,st){const[PW,PH]=PAPER[x.paper]||PAPER.a4,k=RPX,c=document.createElement("canvas");c.width=Math.round(PW*k);c.height=Math.round(PH*k);
+  let cx=c.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,c.width,c.height);const need=drawReport(cx,x,l,st,PW)+12;
+  // too long for one page (many items missed): shrink to fit, down to 72%; past that, make the page taller
+  let ph=PH;if(need>PH){const s=Math.max(.72,PH/need);ph=Math.max(PH,need*s);c.height=Math.round(ph*k);cx=c.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,c.width,c.height);
+    cx.setTransform(s,0,0,s,c.width*(1-s)/2,0);drawReport(cx,x,l,st,PW);cx.setTransform(1,0,0,1,0,0)}
+  cx.font=`400 ${2.6*k}px Helvetica, Arial, sans-serif`;cx.fillStyle="#8a96ab";cx.textAlign="center";cx.fillText("Answer Sheet Checker · Developed by Mr. Michael Carl S. Divinaflor · Lawang Bato Elementary School",c.width/2,c.height-6*k);
+  return{c,W:PW,H:ph}}
+const jpgOf=c=>new Promise(ok=>c.toBlob(b=>ok(b),"image/jpeg",.85));
+// PDF with one JPEG per page
+async function jpgPdf(pages){const enc=new TextEncoder(),parts=[],offs=[];let len=0;const put=v=>{const b=typeof v=="string"?enc.encode(v):v;parts.push(b);len+=b.length};
+  const n=pages.length,kids=pages.map((_,i)=>3+i*3);put("%PDF-1.4\n");
+  const obj=(id,body,stream)=>{offs[id]=len;put(`${id} 0 obj\n${body}\n`);if(stream){put("stream\n");put(stream);put("\nendstream\n")}put("endobj\n")};
+  obj(1,"<< /Type /Catalog /Pages 2 0 R >>");obj(2,`<< /Type /Pages /Kids [${kids.map(k=>k+" 0 R").join(" ")}] /Count ${n} >>`);
+  for(let i=0;i<n;i++){const p=pages[i],pg=3+i*3,w=(p.W*72/25.4).toFixed(2),h=(p.H*72/25.4).toFixed(2),img=new Uint8Array(await p.jpg.arrayBuffer()),cs=`q ${w} 0 0 ${h} 0 0 cm /Im0 Do Q`;
+    obj(pg,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Im0 ${pg+1} 0 R >> >> /Contents ${pg+2} 0 R >>`);
+    obj(pg+1,`<< /Type /XObject /Subtype /Image /Width ${p.pw} /Height ${p.ph} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>`,img);
+    obj(pg+2,`<< /Length ${cs.length} >>`,enc.encode(cs))}
+  const xr=len,tot=3+n*3;put(`xref\n0 ${tot}\n0000000000 65535 f \n`+Array.from({length:tot-1},(_,i)=>String(offs[i+1]).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<< /Size ${tot} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`);
+  return new Blob(parts,{type:"application/pdf"})}
+// phones: share sheet (Save Image, Save to Files, Messenger); laptops: normal download
+async function shareOrSave(files,zipName){
+  if(matchMedia("(pointer:coarse)").matches&&navigator.canShare?.({files})){try{await navigator.share({files});return true}catch(e){if(e?.name=="AbortError")return false}}
+  if(files.length==1)return saveFile(files[0].name,files[0]);
+  const z=zipStore(await Promise.all(files.map(async f=>[f.name,new Uint8Array(await f.arrayBuffer())])));return saveFile(zipName,new Blob([z],{type:"application/zip"}))}
+const fileSafe=s=>String(s).replace(/[\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim();
+const repBase=(x,l)=>fileSafe(`${l.lid} ${l.name} - ${x.name||x.title}`);
+let repBusy=false;
+async function makeReports(x,list,kind){if(repBusy)return;repBusy=true;const st=examStats(x),bar=$("repMsg");
+  try{const files=[],pages=[];for(let j=0;j<list.length;j++){if(list.length>1&&bar)bar.textContent=`Making report ${j+1} of ${list.length}…`;
+      const{c,W,H}=reportCanvas(x,list[j],st),jpg=await jpgOf(c);
+      if(kind=="jpg")files.push(new File([jpg],repBase(x,list[j])+".jpg",{type:"image/jpeg"}));else pages.push({jpg,W,H,pw:c.width,ph:c.height});
+      await new Promise(r=>setTimeout(r,0))}
+    const sec=fileSafe(S.classes.get(x.cls)?.section||x.hd?.cls||""),base=fileSafe(`Learner reports - ${sec} - ${x.name||x.title}`);
+    if(kind=="pdf"){const pdfB=await jpgPdf(pages),name=list.length==1?repBase(x,list[0])+".pdf":base+".pdf";await shareOrSave([new File([pdfB],name,{type:"application/pdf"})])}
+    else await shareOrSave(files,base+" (JPG).zip");
+    if(bar)bar.textContent=list.length>1?`Done: ${list.length} reports.`:""}
+  catch(e){toast("Could not make the report on this device.");if(bar)bar.textContent=""}
+  finally{repBusy=false}}
+let repWho=null;
+function renderRepPreview(x){const st=examStats(x),pv=$("repPrev");if(!pv)return;const l=S.learners.get(repWho);
+  if(!l||!st.rs.has(l.id)){pv.innerHTML="";return}
+  const{c}=reportCanvas(x,l,st);c.style.cssText="width:100%;max-width:640px;height:auto;display:block;margin:10px auto 0;border:1px solid var(--line);border-radius:4px;background:#fff";pv.innerHTML="";pv.appendChild(c)}
+function repBoxHtml(x){const st=examStats(x);if(!st.n)return`<div class="dlbar"><div><b>Learner reports for parents</b><span class="note"> Scan some sheets first.</span></div></div>`;
+  if(!st.done.some(l=>l.id==repWho))repWho=st.done[0].id;
+  return`<div class="dlbar" id="repBox" style="display:block"><b>Learner reports for parents</b><span class="note"> One page per learner: score, class average, every item, and the items to review at home. No other learner's name is shown.</span>
+  <div class="rpick" style="margin:10px 0 0"><div><label for="repSel">Learner</label><select id="repSel">${st.done.map(l=>`<option value="${esc(l.id)}"${l.id==repWho?" selected":""}>${esc(l.lid)} · ${esc(l.name)}</option>`).join("")}</select></div></div>
+  <div class="btns"><button type="button" data-rep="jpg">Save JPG</button><button type="button" data-rep="pdf">Save PDF</button><button type="button" class="ghost" id="repShow">Show preview</button></div>
+  <div class="btns" style="border-top:1px solid var(--line);padding-top:12px"><span class="note" style="flex-basis:100%">Whole class (${st.n} scanned learner${st.n==1?"":"s"}), for card day:</span><button type="button" data-repall="pdf">Save all as one PDF</button><button type="button" class="ghost" data-repall="jpg">Save all as JPG</button></div>
+  <p class="note" id="repMsg" role="status" style="margin:8px 0 0"></p><div id="repPrev"></div></div>`}
+$("rBody").addEventListener("change",e=>{if(e.target.id=="repSel"){repWho=e.target.value;const x=S.exams.get(curR);if(x&&$("repPrev")?.firstChild)renderRepPreview(x)}});
+$("rBody").addEventListener("click",e=>{const x=S.exams.get(curR);if(!x)return;
+  const lr=e.target.closest("[data-replid]");if(lr){repWho=lr.dataset.replid;const s=$("repSel");if(s)s.value=repWho;renderRepPreview(x);$("repBox")?.scrollIntoView({block:"start",behavior:"smooth"});return}
+  if(e.target.id=="repShow"){const pv=$("repPrev");if(pv.firstChild){pv.innerHTML="";e.target.textContent="Show preview"}else{renderRepPreview(x);e.target.textContent="Hide preview"}return}
+  const b=e.target.closest("[data-rep]");if(b){const l=S.learners.get(repWho);if(l)makeReports(x,[l],b.dataset.rep);return}
+  const a=e.target.closest("[data-repall]");if(a)makeReports(x,examStats(x).done,a.dataset.repall)});
 function renderResults(){
   const xs=[...S.exams.values()].sort((a,b)=>(b.at||0)-(a.at||0));if(!curR||!S.exams.has(curR))curR=curX&&S.exams.has(curX)?curX:xs[0]?.id||null;
   {const cur=S.exams.get(curR),ck=x=>S.classes.has(x.cls)?x.cls:"",cls=[...new Set(xs.map(ck))].sort((a,b)=>(a?clsName(S.classes.get(a)):"~").localeCompare(b?clsName(S.classes.get(b)):"~",undefined,{numeric:true}));
@@ -882,10 +1013,11 @@ function renderResults(){
   const male=ls.filter(l=>l.sex=="M"),fem=ls.filter(l=>l.sex!="M"),val=l=>rs.has(l.id)?String(scoreOf(rs.get(l.id).answers,x)):"";
   const top=Math.max(50,x.items),freq=Array(top+1).fill(0);sc.forEach(v=>{if(v>=0&&v<=top)freq[v]++});
   copies={m:Array.from({length:50},(_,i)=>male[i]?val(male[i]):"").join("\n"),f:Array.from({length:50},(_,i)=>fem[i]?val(fem[i]):"").join("\n"),s:Array.from({length:top+1},(_,i)=>String(freq[top-i])).join("\n"),i:cnt.join("\n")};
-  const row=l=>{const r=rs.get(l.id);return`<tr><td class="num">${esc(l.lid)}</td><td>${esc(l.name)}</td><td class="num">${r?`<b>${scoreOf(r.answers,x)}</b>`:`<span class="note">not scanned</span>`}</td><td class="num">${r?Math.round(scoreOf(r.answers,x)/hps*100)+"%":""}</td></tr>`};
+  const row=l=>{const r=rs.get(l.id);return`<tr><td class="num">${esc(l.lid)}</td><td>${r?`<button type="button" class="linkbtn" data-replid="${esc(l.id)}" title="Show learner report">${esc(l.name)}</button>`:esc(l.name)}</td><td class="num">${r?`<b>${scoreOf(r.answers,x)}</b>`:`<span class="note">not scanned</span>`}</td><td class="num">${r?Math.round(scoreOf(r.answers,x)/hps*100)+"%":""}</td></tr>`};
   const cO=S.classes.get(x.cls),secName=cO?cO.section:(x.hd?.cls||""),subj=x.subject||x.hd?.subject||"",today=new Date().toISOString().slice(0,10);
   $("rBody").innerHTML=`<div class="rhead"><p class="note" style="margin:0">${[subj,cO?clsName(cO):x.hd?.cls,cO?.sy?"SY "+cO.sy:"",x.items+" items"].filter(Boolean).map(esc).join(" · ")}</p></div>
     <div class="dlbar"><div><b>Download Excel for this exam</b><span class="note"> 4 sheets: Scores, ECR, SOLVER and Item analysis. The file name and every sheet say which exam and section it is.</span></div><button type="button" id="xlsGo">Download Excel: ${esc(x.name||x.title)}${secName?" – "+esc(secName):""}</button></div>
+    ${repBoxHtml(x)}
     <div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:10px;margin-bottom:16px">
     ${[["Scanned",`${n} / ${ls.length}`],["Mean",n?mean.toFixed(2):"–"],["MPS",n?(mean/hps*100).toFixed(2):"–"],["SD",n?sd.toFixed(2):"–"],["Highest · lowest",n?`${Math.max(...sc)} · ${Math.min(...sc)}`:"–"]].map(([a,b])=>`<div style="border-bottom:1px solid var(--line);padding:4px 0"><div class="stat">${b}</div><span class="note">${a}</span></div>`).join("")}</div>
     ${keyed(x)<x.items?`<p class="warn">The answer key has ${x.items-keyed(x)} items unset. Scores count only the items with a key.</p>`:""}${keyAdj(x)?`<p class="note">${esc(keyAdj(x))}</p>`:""}
