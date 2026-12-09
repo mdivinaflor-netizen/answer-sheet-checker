@@ -64,6 +64,24 @@ tr.sexrow td{background:var(--panel);font-weight:700;font-size:14px}
 .soon ol{padding-left:20px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
 .toast.on{opacity:1}
+.scanbox{min-height:200px}
+.res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:14px;align-items:start}
+.res canvas{width:100%;height:auto;border-radius:6px;border:1px solid var(--line);background:#fff}
+.big{font:800 clamp(34px,5vw,48px)/1 Archivo,sans-serif}
+.okc{color:light-dark(#2e7d32,#81c784)}
+.kg{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:4px 10px;margin-top:10px}
+.kr{display:flex;align-items:center;gap:4px}
+.kr b{width:2.2em;text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+.kr button,.fix button{min-height:32px;min-width:30px;padding:0 6px;border-radius:50%;background:var(--bg);color:var(--ink);border-color:var(--line);font-size:13px}
+.kr button[aria-pressed=true],.fix button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fix{display:flex;align-items:center;gap:4px;padding:3px 0;border-bottom:1px solid var(--line)}
+.fix b{width:2.4em;font-variant-numeric:tabular-nums}
+.fix .tag{font-size:12px;margin-left:auto;color:var(--mute)}
+.rtab td.v{text-align:right;font-weight:700}
+.copyrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
+.copyrow .box{margin:0}
+.where code{background:var(--hi);color:#13213a;padding:0 4px;border-radius:3px;font-weight:700}
+@media(max-width:700px){.res{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}.sheetwrap{position:static}.sync{margin-left:0;width:100%}}
 @media(max-width:600px){table{font-size:14px}th,td{padding:6px 4px}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
@@ -75,8 +93,8 @@ tr.sexrow td{background:var(--panel);font-weight:700;font-size:14px}
 <nav aria-label="Sections">
 <button type="button" data-v="learners" aria-current="page">Learners</button>
 <button type="button" data-v="sheets">Answer sheets</button>
-<button type="button" data-v="scan">Scan<small>next</small></button>
-<button type="button" data-v="results">Results<small>next</small></button>
+<button type="button" data-v="scan">Scan</button>
+<button type="button" data-v="results">Results</button>
 </nav>
 <div class="sync" id="sync">Connecting…</div>
 </header>
@@ -165,8 +183,38 @@ tr.sexrow td{background:var(--panel);font-weight:700;font-size:14px}
 </div>
 </section>
 
-<section class="view" id="v-scan"><div class="soon box"><h2>Scanning comes next</h2><p>The scanner will read the sheets made on the Answer sheets tab:</p><ol><li>Pick the class and the answer sheet, then enter the key.</li><li>Take a photo of each learner's sheet with the iPhone camera.</li><li>It finds the corner squares, reads the ID and every answer, checks them and saves the score under that learner.</li></ol><p class="note">Make and print a few sheets first. A photo of a filled one helps me tune the reader.</p></div></section>
-<section class="view" id="v-results"><div class="soon box"><h2>Results come after scanning</h2><p>Scores by learner, item analysis with mastery levels, and the copy-ready blocks for your E-Class Record, Test Result SOLVER and item analysis files.</p></div></section>
+<section class="view" id="v-scan">
+<div class="two">
+<div>
+<div class="box">
+<h2>Exam</h2>
+<label for="xSel">Exam to check</label><select id="xSel"></select>
+<p class="note" id="xInfo"></p>
+<div class="btns"><button type="button" class="ghost" id="xNew">New exam from answer sheet settings</button><button type="button" class="link danger" id="xDel">Delete exam</button></div>
+</div>
+<div class="box" id="keyBox">
+<h2>Answer key</h2>
+<p class="note" id="keyNote"></p>
+<div class="btns" style="margin-top:6px"><button type="button" class="ghost" id="keyScan">Scan a key sheet</button><button type="button" class="link" id="keyToggle">Show key</button></div>
+<div id="keyGrid" hidden></div>
+</div>
+</div>
+<div>
+<div class="box scanbox">
+<h2>Scan sheets</h2>
+<p class="note" style="margin-top:0">Lay the sheet flat in good light. Fit the four black corner squares of one sheet in the photo, held straight above it. On 2 or 4 per page, one sheet per photo (cutting them apart helps).</p>
+<div class="btns"><button type="button" id="camGo">Take photo</button><button type="button" class="ghost" id="picGo">Choose photos</button></div>
+<input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="file" id="pics" accept="image/*" multiple hidden>
+<div id="scanOut"></div>
+</div>
+<div id="recent"></div>
+</div>
+</div>
+</section>
+<section class="view" id="v-results">
+<div class="chips" id="rChips"></div>
+<div id="rBody"></div>
+</section>
 </main>
 <div class="toast" id="toast" role="status"></div>
 <script>
@@ -267,16 +315,78 @@ function pageOps(L,cellsOps){const P=L.page,o=[];
   return o}
 function opsToSVG(o,W,H){const e=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));const gc=g=>{const v=Math.round(255*(g??0));return`rgb(${v},${v},${v})`};
   return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">`+o.map(p=>p.t=="rect"?`<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${gc(p.g)}"/>`:p.t=="box"?`<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="none" stroke="${gc(p.g)}" stroke-width="${p.lw||.25}"/>`:p.t=="line"?`<line x1="${p.x1}" y1="${p.y1}" x2="${p.x2}" y2="${p.y2}" stroke="${gc(p.g)}" stroke-width="${p.lw||.25}"/>`:p.t=="circ"?`<circle cx="${p.x}" cy="${p.y}" r="${p.r}" ${p.fill?'fill="#000"':`fill="none" stroke="${gc(p.g)}" stroke-width="${p.lw||.22}"`}/>`:`<text x="${p.x}" y="${p.y}" font-family="Helvetica,Arial,sans-serif" font-size="${p.sz*.3528}" ${p.b?'font-weight="700"':""} fill="${gc(p.g)}" text-anchor="${p.a=="m"?"middle":p.a=="e"?"end":"start"}">${e(p.s)}</text>`).join("")+`</svg>`}
-window.__core={cells,layout,pdf,sheetOps,pageOps,opsToSVG};
+// ================= scanner core (pure; gray = Uint8Array W*H) =================
+function integral(g,W,H){const I=new Float64Array((W+1)*(H+1));for(let y=0;y<H;y++){let row=0;for(let x=0;x<W;x++){row+=g[y*W+x];I[(y+1)*(W+1)+x+1]=I[y*(W+1)+x+1]+row}}return I}
+function boxMean(I,W,H,x,y,r){const x0=Math.max(0,x-r),y0=Math.max(0,y-r),x1=Math.min(W,x+r+1),y1=Math.min(H,y+r+1),W1=W+1;return(I[y1*W1+x1]-I[y0*W1+x1]-I[y1*W1+x0]+I[y0*W1+x0])/((x1-x0)*(y1-y0))}
+function homography(src,dst){ // 4 point pairs, src->dst
+  const A=[],b=[];for(let i=0;i<4;i++){const[x,y]=src[i],[u,v]=dst[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v)}
+  for(let c=0;c<8;c++){let p=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;[A[c],A[p]]=[A[p],A[c]];[b[c],b[p]]=[b[p],b[c]];if(Math.abs(A[c][c])<1e-12)return null;
+    for(let r=0;r<8;r++)if(r!=c){const f=A[r][c]/A[c][c];if(!f)continue;for(let k=c;k<8;k++)A[r][k]-=f*A[c][k];b[r]-=f*b[c]}}
+  const h=b.map((v,i)=>v/A[i][i]);h.push(1);return h}
+const proj=(h,x,y)=>{const w=h[6]*x+h[7]*y+1;return[(h[0]*x+h[1]*y+h[2])/w,(h[3]*x+h[4]*y+h[5])/w]};
+function findBlobs(g,W,H,I){
+  const win=Math.round(Math.max(W,H)/14),mask=new Uint8Array(W*H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const m=boxMean(I,W,H,x,y,win),v=g[y*W+x];if(v<m*.62&&v<150)mask[y*W+x]=1}
+  const lab=new Int32Array(W*H),blobs=[],st=new Int32Array(W*H);let n=0;
+  for(let p=0;p<W*H;p++){if(!mask[p]||lab[p])continue;n++;let sp=0;st[sp++]=p;lab[p]=n;let a=0,sx=0,sy=0,x0=W,y0=H,x1=0,y1=0;
+    while(sp){const q=st[--sp],x=q%W,y=(q-x)/W;a++;sx+=x;sy+=y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      if(x>0&&mask[q-1]&&!lab[q-1]){lab[q-1]=n;st[sp++]=q-1}if(x<W-1&&mask[q+1]&&!lab[q+1]){lab[q+1]=n;st[sp++]=q+1}
+      if(y>0&&mask[q-W]&&!lab[q-W]){lab[q-W]=n;st[sp++]=q-W}if(y<H-1&&mask[q+W]&&!lab[q+W]){lab[q+W]=n;st[sp++]=q+W}}
+    const bw=x1-x0+1,bh=y1-y0+1;blobs.push({a,cx:sx/a,cy:sy/a,bw,bh,fill:a/(bw*bh)})}
+  return{blobs,mask}}
+function scanSheet(g,W,H,L){
+  const I=integral(g,W,H),{blobs}=findBlobs(g,W,H,I),md=Math.min(W,H);
+  let cand=blobs.filter(b=>b.bw>=md*.015&&b.bh>=md*.015&&b.bw<md*.2&&b.bh<md*.2&&b.bw/b.bh>.55&&b.bw/b.bh<1.8&&b.fill>.62).sort((a,b)=>b.a-a.a).slice(0,26);
+  if(cand.length<4)return{ok:false,err:"corners"};
+  // sheet-space marker centres (TL,TR,BR,BL) and expected shape
+  const mk=L.markers.map(m=>[m.x+m.s/2,m.y+m.s/2]),S=[mk[0],mk[1],mk[3],mk[2]];
+  const sw=S[1][0]-S[0][0],sh=S[3][1]-S[0][1],ratio=L.markers[0].s/sw;
+  const ox=L.orient.x+L.orient.s/2,oy=L.orient.y+L.orient.s/2;
+  const dark=(h,x,y,rad)=>{let s=0,k=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const[u,v]=proj(h,x+dx*rad,y+dy*rad);const xi=Math.round(u),yi=Math.round(v);if(xi<0||yi<0||xi>=W||yi>=H)return 255;s+=g[yi*W+xi];k++}return s/k};
+  let best=null;const n=cand.length;
+  for(let a=0;a<n;a++)for(let b=a+1;b<n;b++)for(let c=b+1;c<n;c++)for(let d=c+1;d<n;d++){
+    const q=[cand[a],cand[b],cand[c],cand[d]],sz=q.map(o=>Math.sqrt(o.a));const smax=Math.max(...sz),smin=Math.min(...sz);if(smin<smax*.6)continue;
+    const mx=q.reduce((s,o)=>s+o.cx,0)/4,my=q.reduce((s,o)=>s+o.cy,0)/4;q.sort((u,v)=>Math.atan2(u.cy-my,u.cx-mx)-Math.atan2(v.cy-my,v.cx-mx)); // clockwise from left-ish (y down)
+    // convexity
+    let conv=true;for(let i=0;i<4;i++){const p=q[i],r=q[(i+1)%4],t=q[(i+2)%4];if((r.cx-p.cx)*(t.cy-r.cy)-(r.cy-p.cy)*(t.cx-r.cx)<=0){conv=false;break}}if(!conv)continue;
+    const side=i=>Math.hypot(q[(i+1)%4].cx-q[i].cx,q[(i+1)%4].cy-q[i].cy);const s0=(side(0)+side(2))/2,s1=(side(1)+side(3))/2;
+    const avg=sz.reduce((x,y)=>x+y,0)/4;
+    for(let rot=0;rot<4;rot++){const P=[0,1,2,3].map(i=>q[(i+rot)%4]);// P[0]=TL ...
+      const wImg=rot%2?s1:s0,hImg=rot%2?s0:s1;const ar=(hImg/wImg)/(sh/sw);if(ar<.8||ar>1.25)continue;
+      const rr=(avg*1.08/wImg)/ratio;if(rr<.6||rr>1.6)continue;
+      const h=homography(S,P.map(o=>[o.cx,o.cy]));if(!h)continue;
+      const od=dark(h,ox,oy,L.orient.s*.2),bg=dark(h,ox+L.orient.s*1.6,oy+L.orient.s*.2,L.orient.s*.2);
+      const score=wImg*hImg/(W*H)*3-Math.abs(Math.log(ar))*2-Math.abs(Math.log(rr))+(bg-od)/80-(smax-smin)/smax;
+      if(!best||score>best.score)best={score,h,P,od,bg}}}
+  if(!best)return{ok:false,err:"corners"};
+  if(best.bg-best.od<35)return{ok:false,err:"orient",best};
+  const h=best.h;
+  // ink in a disc of radius 0.75 r around each bubble, against local paper brightness
+  const win=Math.round(Math.max(W,H)/40);
+  const ink=(x,y,r)=>{let d=0,t=0;const[cu,cv]=proj(h,x,y);const ref=boxMean(I,W,H,Math.round(cu),Math.round(cv),win);
+    for(let yy=-r;yy<=r;yy+=r/5)for(let xx=-r;xx<=r;xx+=r/5){if(xx*xx+yy*yy>r*r)continue;const[u,v]=proj(h,x+xx,y+yy);const xi=Math.round(u),yi=Math.round(v);t++;if(xi<0||yi<0||xi>=W||yi>=H)continue;if(g[yi*W+xi]<Math.min(ref,200)*.6)d++}
+    return d/t};
+  const r=L.r*.78;
+  const items=[];for(const b of L.items){(items[b.i-1]=items[b.i-1]||[])[b.c]=ink(b.x,b.y,r)}
+  const allI=items.flat().sort((a,b)=>a-b),blank=allI[Math.floor(allI.length*.4)]||0;
+  const pickOf=arr=>{const o=arr.map((v,j)=>[v,j]).sort((a,b)=>b[0]-a[0]);const[a,ja]=o[0],[b2]=o[1]||[0];const thr=Math.max(.3,blank+.22);
+    if(a<thr)return-1;if(b2>=thr&&b2>a*.7)return-2;return ja};
+  const answers=items.map(pickOf);
+  const digs=[];for(const b of L.id){if(b.box)continue;(digs[b.d]=digs[b.d]||[])[b.v]=ink(b.x,b.y,L.r*.92*.78)}
+  const idd=digs.map(pickOf);const id=idd.every(v=>v>=0)?+idd.join(""):null;
+  return{ok:true,answers,inks:items,idDigits:idd,id,corners:best.P.map(o=>[o.cx,o.cy]),h}}
+
+window.__core={cells,layout,pdf,sheetOps,pageOps,opsToSVG,scanSheet,homography,proj};
 
 // ================= store: private cloud copy, or this device =================
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const toast=t=>{const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),2200)};
+const KINDS=["classes","learners","exams","results"];
 const LS="asc-local-v1";
-const S={classes:new Map(),learners:new Map(),dead:new Map(),mode:"local",ready:false,cloud:null};
-const loadLocal=()=>{try{const j=JSON.parse(localStorage.getItem(LS)||"{}");for(const k of["classes","learners","dead"])S[k]=new Map(Object.entries(j[k]||{}))}catch(e){}};
-const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({classes:Object.fromEntries(S.classes),learners:Object.fromEntries(S.learners),dead:Object.fromEntries(S.dead)}))}catch(e){toast("This browser could not save. Export your data to keep it.")}};
+const S={classes:new Map(),learners:new Map(),exams:new Map(),results:new Map(),dead:new Map(),mode:"local",ready:false,cloud:null};
+const loadLocal=()=>{try{const j=JSON.parse(localStorage.getItem(LS)||"{}");for(const k of[...KINDS,"dead"])S[k]=new Map(Object.entries(j[k]||{}))}catch(e){}};
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(Object.fromEntries([...KINDS,"dead"].map(k=>[k,Object.fromEntries(S[k])]))))}catch(e){toast("This browser could not save. Export your data to keep it.")}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 async function put(kind,obj,keepTime){if(!keepTime)obj={...obj,at:Date.now()};S[kind].set(obj.id,obj);S.dead.delete(obj.id);render();
   if(S.cloud){try{const{id,...body}=obj;await S.cloud[kind].doc(id).set(body)}catch(e){toast(e&&e.code=="quota_exceeded"?"Storage is full. Remove old classes first.":"Could not save to the cloud. Check your connection.")}}else saveLocal()}
@@ -287,17 +397,17 @@ loadLocal();
   let db=null,user=null,me=null;
   try{[db,user]=await Promise.all([window.claude?.use?.("db"),window.claude?.use?.("user")]);me=user?await user.id():null}catch(e){}
   if(!db||!me){setSync("Saved in this browser. Use Export data to move it.");S.ready=true;render();return}
-  const base=db.doc("data/users/"+me+"/app");S.cloud={classes:base.collection("classes"),learners:base.collection("learners")};S.mode="cloud";
-  const local={classes:new Map(S.classes),learners:new Map(S.learners)};
+  const base=db.doc("data/users/"+me+"/app");S.cloud=Object.fromEntries(KINDS.map(k=>[k,base.collection(k)]));S.mode="cloud";
+  const local=Object.fromEntries(KINDS.map(k=>[k,new Map(S[k])]));
   let got=0;const timer=setTimeout(()=>setSync("Can't reach your saved data yet"),10000);
-  for(const kind of["classes","learners"]){
+  for(const kind of KINDS){
     S.cloud[kind].onSnapshot(snap=>{S[kind]=new Map(snap.docs.map(d=>[d.id,{id:d.id,...d.data()}]));
-      if(!snap.metadata.fromCache){if(++got==2){clearTimeout(timer);setSync("Synced to your account");S.ready=true;migrate(local)}}render()},
+      if(!snap.metadata.fromCache){if(++got==KINDS.length){clearTimeout(timer);setSync("Synced to your account");S.ready=true;migrate(local)}}render()},
       e=>{clearTimeout(timer);setSync("Sync stopped. Changes stay on this screen only.")})}
 })();
 async function migrate(local){ // move anything saved on this device before sign-in
   if(!local.classes.size)return;let moved=0;
-  for(const kind of["classes","learners"])for(const[id,o]of local[kind])if(!S[kind].has(id)){await put(kind,o);moved++}
+  for(const kind of KINDS)for(const[id,o]of local[kind])if(!S[kind].has(id)){await put(kind,o);moved++}
   if(moved){try{localStorage.removeItem(LS)}catch(e){}toast("Moved this device's classes to your account")}}
 
 
@@ -308,14 +418,14 @@ async function saveFile(name,blob){
   try{const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return true}
   catch(e){toast("Could not save the file in this browser.");return false}}
 const today=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
-async function exportData(){const data={app:"answer-sheet-checker",version:1,exported:new Date().toString(),classes:[...S.classes.values()],learners:[...S.learners.values()],deleted:Object.fromEntries(S.dead),sheet:sh};
+async function exportData(){const data={app:"answer-sheet-checker",version:1,exported:new Date().toString(),classes:[...S.classes.values()],learners:[...S.learners.values()],exams:[...S.exams.values()],results:[...S.results.values()],deleted:Object.fromEntries(S.dead),sheet:sh};
   if(await saveFile(`answer-sheet-checker-data-${today()}.json`,new Blob([JSON.stringify(data,null,1)],{type:"application/json"})))toast(`Exported ${data.classes.length} classes and ${data.learners.length} learners`)}
 async function importData(file){let j;try{j=JSON.parse(await file.text())}catch(e){toast("That file isn't an Answer Sheet Checker export.");return}
   if(j.app!=="answer-sheet-checker"){toast("That file isn't an Answer Sheet Checker export.");return}
   let added=0,updated=0,removed=0,kept=0;
   // deletions made on the other device win over older copies here
   for(const[id,t]of Object.entries(j.deleted||{})){const kind=t.kind;const cur=S[kind]?.get(id);if(cur&&(cur.at||0)<=t.at){await del(kind,id);S.dead.set(id,t);removed++}else if(!cur&&!S.dead.has(id))S.dead.set(id,t)}
-  for(const kind of["classes","learners"])for(const o of j[kind]||[]){if(!o||!o.id)continue;const cur=S[kind].get(o.id),gone=S.dead.get(o.id);
+  for(const kind of KINDS)for(const o of j[kind]||[]){if(!o||!o.id)continue;const cur=S[kind].get(o.id),gone=S.dead.get(o.id);
     if(gone&&gone.at>=(o.at||0)){kept++;continue}
     if(!cur){await put(kind,o,true);added++}else if((o.at||0)>(cur.at||0)){await put(kind,o,true);updated++}else kept++}
   if(j.sheet&&typeof j.sheet=="object"){Object.assign(sh,j.sheet);try{localStorage.setItem(SK,JSON.stringify(sh))}catch(e){}for(const[id,k]of Object.entries(SF))$(id).value=sh[k]??""}
@@ -390,13 +500,130 @@ $("pdfGo").addEventListener("click",async()=>{
   let pages=[];if(sh.mode=="named"){if(!list.length){toast(c?"This class has no learners yet":"Pick a class first");return}
     for(let i=0;i<list.length;i+=up)pages.push(pageOps(L,list.slice(i,i+up).map(l=>sheetOps(L,h,l))))}
   else pages=[pageOps(L,Array.from({length:up},()=>sheetOps(L,h,null)))];
-  const bytes=pdf(pages,L.page.W,L.page.H);const name=`${(sh.title||"Answer sheet").replace(/[^\w\- ]+/g,"").trim()}${c?" - "+c.section:""}.pdf`;
+  examFromSheet();const bytes=pdf(pages,L.page.W,L.page.H);const name=`${(sh.title||"Answer sheet").replace(/[^\w\- ]+/g,"").trim()}${c?" - "+c.section:""}.pdf`;
   if(await saveFile(name,new Blob([bytes],{type:"application/pdf"})))toast(`${pages.length} page${pages.length>1?"s":""} saved`)});
 
 $("expGo").addEventListener("click",exportData);$("impFileBtn").addEventListener("click",()=>$("impFile").click());
 $("impFile").addEventListener("change",e=>{const f=e.target.files[0];if(f)importData(f);e.target.value=""});
+
+// ================= Exams, scanning =================
+let curX=null;
+const LETS="ABCDE";
+const exLayout=x=>layout({paper:x.paper,items:x.items,choices:x.choices,digits:x.digits,up:x.up,h:x.hd});
+const sig=x=>JSON.stringify([x.paper,+x.items,+x.choices,+x.digits,+x.up,x.cls,x.hd]);
+function examFromSheet(){const c=S.classes.get(sh.cls);const x={paper:sh.paper,items:+sh.items||40,choices:+sh.choices,digits:+sh.digits,up:+sh.up||1,cls:sh.cls||"",title:sh.title||"Answer Sheet",subject:sh.subject||"",hd:hdr(c)};
+  const old=[...S.exams.values()].find(e=>sig(e)===sig(x));if(old)return old;const e={...x,id:uid(),key:Array(x.items).fill(-1)};put("exams",e);return e}
+const scoreOf=(ans,key)=>ans.reduce((s,a,i)=>s+(key[i]>=0&&a===key[i]?1:0),0);
+const keyed=x=>x.key.filter(k=>k>=0).length;
+function renderScan(){
+  const xs=[...S.exams.values()].sort((a,b)=>(b.at||0)-(a.at||0));if(!curX||!S.exams.has(curX))curX=xs[0]?.id||null;
+  $("xSel").innerHTML=xs.length?xs.map(x=>`<option value="${esc(x.id)}"${x.id==curX?" selected":""}>${esc(x.title)}${x.hd?.cls?" · "+esc(x.hd.cls):""}</option>`).join(""):`<option value="">No exams yet</option>`;
+  const x=S.exams.get(curX);$("xDel").hidden=!x;$("keyBox").style.display=x?"":"none";
+  const paperName={letter:"short bond",a4:"A4",legal:"long bond"};
+  $("xInfo").textContent=x?`${x.items} items · ${LETS.slice(0,x.choices).split("").join(", ")} · ${x.digits}-digit ID · ${x.up} per page · ${paperName[x.paper]||x.paper}. Scanned: ${[...S.results.values()].filter(r=>r.exam==x.id).length}.`:"Download answer sheets on the Answer sheets tab, or tap the button below, to create an exam.";
+  $("camGo").disabled=$("picGo").disabled=!x;
+  if(!x)return;
+  const k=keyed(x);$("keyNote").innerHTML=k==x.items?`All ${x.items} answers set.`:`<span class="warn">${x.items-k} of ${x.items} answers not set yet.</span> Set them below or scan a sheet shaded with the correct answers.`;
+  if(!$("keyGrid").hidden)drawKey(x);
+}
+function drawKey(x){$("keyGrid").innerHTML=`<div class="kg">${x.key.map((k,i)=>`<div class="kr"><b>${i+1}</b>${Array.from({length:x.choices},(_,j)=>`<button type="button" data-i="${i}" data-j="${j}" aria-pressed="${k===j}" aria-label="Item ${i+1} ${LETS[j]}">${LETS[j]}</button>`).join("")}</div>`).join("")}</div>`}
+$("xSel").addEventListener("change",()=>{curX=$("xSel").value;$("scanOut").innerHTML="";render()});
+$("xNew").addEventListener("click",()=>{const e=examFromSheet();curX=e.id;render();toast(`Exam ready: ${e.title}`)});
+let xArm=0;$("xDel").addEventListener("click",()=>{const x=S.exams.get(curX);if(!x)return;if(Date.now()-xArm>4000){xArm=Date.now();toast("Tap Delete exam again to delete it and its scores");return}
+  [...S.results.values()].filter(r=>r.exam==x.id).forEach(r=>del("results",r.id));del("exams",x.id);curX=null});
+$("keyToggle").addEventListener("click",()=>{const g=$("keyGrid");g.hidden=!g.hidden;$("keyToggle").textContent=g.hidden?"Show key":"Hide key";render()});
+$("keyGrid").addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(!b)return;const x=S.exams.get(curX);if(!x)return;const key=[...x.key];const i=+b.dataset.i,j=+b.dataset.j;key[i]=key[i]===j?-1:j;put("exams",{...x,key})});
+// photo -> grayscale
+function loadImg(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{ok(im);setTimeout(()=>URL.revokeObjectURL(u),1000)};im.onerror=()=>no(new Error("img"));im.src=u})}
+function toGray(im,max){const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),W=Math.round(im.naturalWidth*k),H=Math.round(im.naturalHeight*k);
+  const c=document.createElement("canvas");c.width=W;c.height=H;const cx=c.getContext("2d",{willReadFrequently:true});cx.drawImage(im,0,0,W,H);const d=cx.getImageData(0,0,W,H).data,g=new Uint8Array(W*H);
+  for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;return{g,W,H,c}}
+const FAIL={corners:"I couldn't find this sheet's four black corner squares. Retake it with all four in the photo, flat, in good light, without shadows on the squares.",orient:"I found squares but couldn't tell which way the sheet faces. Retake it with the whole sheet in the photo."};
+async function readPhoto(file,x){const im=await loadImg(file);const{g,W,H,c}=toGray(im,1400);const L=exLayout(x);const r=scanSheet(g,W,H,L);return{r,c,L}}
+function overlay(c,L,r,x,ans){const cx=c.getContext("2d");const pr=(a,b)=>proj(r.h,a,b);const px=Math.hypot(...[0,1].map(i=>pr(L.r,0)[i]-pr(0,0)[i]));
+  cx.lineWidth=Math.max(2,px*.35);
+  for(const b of L.items){const i=b.i-1,a=ans[i],k=x.key[i];const[u,v]=pr(b.x,b.y);let col=null;
+    if(a===b.c)col=k<0?"#1f4fbf":a===k?"#2e7d32":"#c62828";else if(k===b.c&&a!==k)col="#f5a400";
+    if(col){cx.strokeStyle=col;cx.beginPath();cx.arc(u,v,px*1.25,0,7);cx.stroke()}
+    if(b.c===0&&a<0){cx.fillStyle=a==-2?"#c62828":"#f5a400";cx.beginPath();cx.arc(...pr(b.x-L.g.cp*.9,b.y),px*.5,0,7);cx.fill()}}
+  cx.strokeStyle="#1f4fbf";for(const b of L.id){if(b.box||r.idDigits[b.d]!==b.v)continue;const[u,v]=pr(b.x,b.y);cx.beginPath();cx.arc(u,v,px*1.2,0,7);cx.stroke()}}
+async function scanFiles(files,mode){
+  const x=S.exams.get(curX);if(!x)return;const out=$("scanOut");
+  for(const f of files){out.innerHTML=`<p class="note">Reading ${esc(f.name||"photo")}…</p>`;let res;
+    try{res=await readPhoto(f,x)}catch(e){out.innerHTML=`<p class="warn">That photo could not be opened.</p>`;continue}
+    const{r,c,L}=res;if(!r.ok){out.innerHTML=`<p class="warn">${FAIL[r.err]||FAIL.corners}</p>`;continue}
+    if(mode=="key"){const key=r.answers.map(a=>a>=0?a:-1);put("exams",{...x,key});const miss=key.filter(k=>k<0).length;
+      out.innerHTML=`<p class="note">Answer key read from the photo.${miss?` <span class="warn">${miss} items had no single answer; set them in the key below.</span>`:""} Check it below before scanning learners.</p>`;$("keyGrid").hidden=false;$("keyToggle").textContent="Hide key";render();continue}
+    showResult(x,r,c,L,f)}}
+function learnersFor(x){return learnersOf(x.cls).sort((a,b)=>(a.sex==b.sex?0:a.sex=="M"?-1:1)||(+a.lid)-(+b.lid))}
+function showResult(x,r,c,L){
+  const ls=learnersFor(x);let who=r.id!=null?ls.find(l=>+l.lid===r.id):null;const ans=[...r.answers];
+  const draw=()=>{const cc=document.createElement("canvas");cc.width=c.width;cc.height=c.height;cc.getContext("2d").drawImage(c,0,0);overlay(cc,L,r,x,ans);return cc};
+  const save=()=>{if(!who)return;const id=x.id+"_"+who.id,had=S.results.has(id);put("results",{id,exam:x.id,learner:who.id,lid:who.lid,name:who.name,answers:ans.map(a=>a>=0?a:-1),flags:ans.map(a=>a<0?a:0),score:scoreOf(ans,x.key),n:x.items});return had};
+  const paint=(note)=>{const sc=scoreOf(ans,x.key),issues=ans.map((a,i)=>[a,i]).filter(([a])=>a<0);
+    $("scanOut").innerHTML=`<div class="res"><div id="ovl"></div><div>
+      ${who?`<div class="note" style="margin:0">ID ${esc(who.lid)}</div><h2 style="margin:2px 0 6px">${esc(who.name)}</h2>`:`<p class="warn" style="margin-top:0">${r.id!=null?`ID ${r.id} is not in this class.`:"The Learner ID could not be read."} Pick the learner:</p><select id="whoSel"><option value="">Choose…</option>${ls.map(l=>`<option value="${esc(l.id)}">${esc(l.lid)} · ${esc(l.name)}</option>`).join("")}</select>`}
+      <div class="big ${who?"okc":""}">${sc}<span style="font-size:.5em;color:var(--mute)"> / ${keyed(x)||x.items}</span></div>
+      ${keyed(x)<x.items?`<p class="warn">The answer key isn't complete, so this score isn't final.</p>`:""}
+      ${note?`<p class="note">${note}</p>`:""}
+      ${issues.length?`<p class="note"><b>${issues.length} item${issues.length>1?"s":""} to check</b> (blank or more than one shaded). Tap the answer you see, or leave it blank:</p>`+issues.map(([a,i])=>`<div class="fix"><b>${i+1}</b>${Array.from({length:x.choices},(_,j)=>`<button type="button" data-i="${i}" data-j="${j}">${LETS[j]}</button>`).join("")}<span class="tag">${a==-2?"more than one":"blank"}</span></div>`).join(""):`<p class="note">Every item read clearly.</p>`}
+      <div class="btns"><button type="button" id="nextGo">Scan next sheet</button></div>
+      <p class="note">Green: correct. Red: wrong, with the right answer in yellow. Dots: blank or double.</p></div></div>`;
+    const ov=$("ovl");ov.appendChild(draw());
+    $("whoSel")?.addEventListener("change",e=>{who=ls.find(l=>l.id==e.target.value)||null;if(who){const had=save();paint(had?"Saved, replacing this learner's earlier scan.":"Saved.")}});
+    $("scanOut").querySelectorAll(".fix button").forEach(b=>b.addEventListener("click",()=>{ans[+b.dataset.i]=+b.dataset.j;if(who)save();paint("Updated and saved.")}));
+    $("nextGo").addEventListener("click",()=>$("cam").click());
+    renderRecent(x)};
+  let note="";if(who){note=save()?"Saved, replacing this learner's earlier scan.":"Saved."}
+  paint(note);
+}
+function renderRecent(x){const rs=[...S.results.values()].filter(r=>r.exam==x.id).sort((a,b)=>(b.at||0)-(a.at||0));const total=learnersFor(x).length;
+  $("recent").innerHTML=rs.length?`<div class="box"><h2>Scanned ${rs.length} of ${total}</h2><div class="scroll"><table><tbody>${rs.slice(0,8).map(r=>`<tr><td class="num">${esc(r.lid)}</td><td>${esc(r.name)}</td><td class="num"><b>${scoreOf(r.answers,x.key)}</b> / ${keyed(x)||x.items}</td></tr>`).join("")}</tbody></table></div>${rs.length>8?`<p class="note">See all on the Results tab.</p>`:""}</div>`:""}
+$("camGo").addEventListener("click",()=>{scanMode="learner";$("cam").click()});$("picGo").addEventListener("click",()=>{scanMode="learner";$("pics").click()});
+$("keyScan").addEventListener("click",()=>{scanMode="key";$("cam").click()});
+let scanMode="learner";
+for(const id of["cam","pics"])$(id).addEventListener("change",e=>{const fs=[...e.target.files];e.target.value="";if(fs.length)scanFiles(fs,scanMode);scanMode="learner"});
+
+// ================= Results =================
+let curR=null;
+function renderResults(){
+  const xs=[...S.exams.values()].sort((a,b)=>(b.at||0)-(a.at||0));if(!curR||!S.exams.has(curR))curR=curX&&S.exams.has(curX)?curX:xs[0]?.id||null;
+  $("rChips").innerHTML=xs.map(x=>`<button type="button" data-x="${esc(x.id)}" aria-pressed="${x.id==curR}">${esc(x.title)}${x.hd?.cls?" · "+esc(x.hd.cls):""}</button>`).join("");
+  const x=S.exams.get(curR);if(!x){$("rBody").innerHTML=`<div class="empty">No exams yet. Scan some sheets first.</div>`;return}
+  const ls=learnersFor(x),rs=new Map([...S.results.values()].filter(r=>r.exam==x.id).map(r=>[r.learner,r])),hps=keyed(x)||x.items;
+  const sc=ls.filter(l=>rs.has(l.id)).map(l=>scoreOf(rs.get(l.id).answers,x.key)),n=sc.length,mean=n?sc.reduce((a,b)=>a+b,0)/n:0,sd=n?Math.sqrt(sc.reduce((a,b)=>a+(b-mean)**2,0)/n):0;
+  const cnt=Array(x.items).fill(0);for(const r of rs.values())r.answers.forEach((a,i)=>{if(x.key[i]>=0&&a===x.key[i])cnt[i]++});
+  const BANDS=[[0,"ANM"],[.05,"VLM"],[.15,"LM"],[.35,"AM"],[.66,"MTM"],[.86,"CAM"],[.96,"M"]];const band=p=>{let b=BANDS[0];for(const z of BANDS)if(p>=z[0]-1e-9)b=z;return b[1]};
+  const male=ls.filter(l=>l.sex=="M"),fem=ls.filter(l=>l.sex!="M"),val=l=>rs.has(l.id)?String(scoreOf(rs.get(l.id).answers,x.key)):"";
+  const freq=Array(51).fill(0);sc.forEach(v=>{if(v>=0&&v<=50)freq[v]++});
+  copies={m:Array.from({length:50},(_,i)=>male[i]?val(male[i]):"").join("\n"),f:Array.from({length:50},(_,i)=>fem[i]?val(fem[i]):"").join("\n"),s:Array.from({length:51},(_,i)=>String(freq[50-i])).join("\n"),i:cnt.join("\n")};
+  const row=l=>{const r=rs.get(l.id);return`<tr><td class="num">${esc(l.lid)}</td><td>${esc(l.name)}</td><td class="num">${r?`<b>${scoreOf(r.answers,x.key)}</b>`:`<span class="note">not scanned</span>`}</td><td class="num">${r?Math.round(scoreOf(r.answers,x.key)/hps*100)+"%":""}</td></tr>`};
+  $("rBody").innerHTML=`<div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:10px;margin-bottom:16px">
+    ${[["Scanned",`${n} / ${ls.length}`],["Mean",n?mean.toFixed(2):"–"],["MPS",n?(mean/hps*100).toFixed(2):"–"],["SD",n?sd.toFixed(2):"–"],["Highest · lowest",n?`${Math.max(...sc)} · ${Math.min(...sc)}`:"–"]].map(([a,b])=>`<div style="border-bottom:1px solid var(--line);padding:4px 0"><div class="stat">${b}</div><span class="note">${a}</span></div>`).join("")}</div>
+    ${keyed(x)<x.items?`<p class="warn">The answer key has ${x.items-keyed(x)} items unset. Scores count only the items with a key.</p>`:""}
+    <div class="two" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+    <div><h2>Scores</h2><div class="scroll"><table class="rtab"><thead><tr><th style="text-align:right">ID</th><th>Name</th><th style="text-align:right">Score</th><th style="text-align:right">%</th></tr></thead><tbody>
+    ${male.length?`<tr class="sexrow"><td colspan="4">Male</td></tr>`+male.map(row).join(""):""}${fem.length?`<tr class="sexrow"><td colspan="4">Female</td></tr>`+fem.map(row).join(""):""}</tbody></table></div>
+    <div class="btns"><button type="button" class="ghost" id="csvGo">Download scores (CSV)</button></div></div>
+    <div><h2>Item analysis</h2><div class="scroll"><table><thead><tr><th style="text-align:right">Item</th><th>Key</th><th style="text-align:right">Correct</th><th style="text-align:right">%</th><th>Mastery</th></tr></thead><tbody>
+    ${cnt.map((c,i)=>{const p=n?c/n:0;return`<tr><td class="num">${i+1}</td><td>${x.key[i]>=0?LETS[x.key[i]]:"–"}</td><td class="num">${c}</td><td class="num">${n?Math.round(p*100):""}</td><td>${n?band(p):""}</td></tr>`}).join("")}</tbody></table></div></div></div>
+    <h2 style="margin-top:20px">Copy into your DepEd files</h2>
+    <div class="copyrow">
+    <div class="box"><b>E-Class Record</b><p class="note where">Type ${hps} as the exam's highest possible score (row 15), then paste male at row 18 and female at row 69 of that exam's column.</p><div class="btns"><button type="button" data-cp="m">Copy male</button><button type="button" data-cp="f">Copy female</button></div></div>
+    <div class="box"><b>Test Result SOLVER</b><p class="note where">Paste into the section's f column at row 15 (score 50 at top).</p><div class="btns"><button type="button" data-cp="s">Copy frequencies</button></div></div>
+    <div class="box"><b>Item analysis sheet</b><p class="note where">Type ${n} in B4 (test takers), then paste at C6.</p><div class="btns"><button type="button" data-cp="i">Copy correct per item</button></div></div>
+    </div>`;
+  $("csvGo").onclick=()=>{const q=v=>/[",\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v;const head=["ID","Name","Sex","Score","Out of",...Array.from({length:x.items},(_,i)=>"Q"+(i+1))];
+    const lines=[head.join(",")].concat(ls.map(l=>{const r=rs.get(l.id);return[l.lid,q(l.name),l.sex,r?scoreOf(r.answers,x.key):"",hps,...Array.from({length:x.items},(_,i)=>r&&r.answers[i]>=0?LETS[r.answers[i]]:"")].join(",")}));
+    saveFile(`${x.title.replace(/[^\w\- ]+/g,"").trim()} ${x.hd?.cls?x.hd.cls.replace(/[^\w\- ]+/g,"").trim():""} scores.csv`.replace(/\s+/g," "),new Blob([lines.join("\n")],{type:"text/csv"}))};
+}
+let copies={};
+$("rChips").addEventListener("click",e=>{const b=e.target.closest("button[data-x]");if(b){curR=b.dataset.x;render()}});
+$("rBody").addEventListener("click",async e=>{const b=e.target.closest("button[data-cp]");if(!b)return;const t=copies[b.dataset.cp];
+  try{await navigator.clipboard.writeText(t);toast("Copied")}catch(err){const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");toast("Copied")}catch(e2){toast("Copy blocked by this browser")}ta.remove()}});
+
 // ================= shell =================
-function render(){renderLearners();renderSheet()}
+function render(){renderLearners();renderSheet();renderScan();renderResults()}
 document.querySelector("nav").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;document.querySelectorAll("nav button").forEach(x=>x.removeAttribute("aria-current"));b.setAttribute("aria-current","page");document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id=="v-"+b.dataset.v));if(location.hash!=="#"+b.dataset.v)history.replaceState(null,"","#"+b.dataset.v)});
 const h0=location.hash.slice(1);if(h0)document.querySelector(`nav button[data-v="${h0}"]`)?.click();
 render();
