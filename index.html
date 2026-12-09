@@ -47,6 +47,12 @@ nav button[hidden]{display:none!important}
 .menu button{background:none;border:0;color:var(--ink);text-align:left;min-height:46px;padding:0 12px;border-radius:6px;font-size:16px;font-weight:600}.menu button:hover{background:var(--panel)}
 .opts{margin-top:10px;border-top:1px solid var(--line);padding-top:2px}.opts[hidden]{display:none}
 details.fold{border-top:1px solid var(--line);padding:6px 0}details.fold>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:44px;font:700 18px Archivo,sans-serif}details.fold>summary::-webkit-details-marker{display:none}details.fold>summary::before{content:"▸";color:var(--blue);font-size:14px;width:1em}details.fold[open]>summary::before{content:"▾"}details.fold>summary .note{font:400 14px "Public Sans",sans-serif;margin:0;flex-basis:100%;padding-left:calc(1em + 8px)}
+.livewrap{position:relative;width:100%;height:min(58vh,520px);background:#000;border-radius:10px;overflow:hidden;outline:5px solid transparent;outline-offset:-5px;transition:outline-color .15s;margin-top:12px}
+.livewrap.ok{outline-color:#2e7d32}.livewrap.bad{outline-color:var(--red)}
+#liveV,#liveO{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#liveO{pointer-events:none}
+.livemsg{font-size:17px;font-weight:600;padding:10px 12px;border-radius:8px;margin:8px 0;background:var(--panel);border:1px solid var(--line)}
+.livemsg.ok{background:color-mix(in srgb,#2e7d32 16%,var(--bg));border-color:#2e7d32}.livemsg.bad{background:color-mix(in srgb,var(--red) 12%,var(--bg));border-color:var(--red)}
+.livelog{margin-top:8px}.livelog td{padding:5px 4px}.livelog button{min-height:32px;padding:0 10px;font-size:13px}
 #ovl canvas{display:block;max-width:100%;max-height:72vh;width:auto;margin:0 auto}
 main{padding:20px max(4vw,16px) 56px;max-width:1360px}
 .view{display:none}.view.on{display:block}
@@ -124,7 +130,7 @@ tr.sexrow td{background:var(--panel);font-weight:700;font-size:14px}
 .feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:8px 0 26px}
 .feat{display:block;text-align:left;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-height:0;font-weight:400;font-size:15px;line-height:1.45}
 .feat:hover{border-color:var(--blue)}
-.feat .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--blue);color:var(--on);font:700 14px "Public Sans",sans-serif;margin-right:8px}
+.feat .n,.nxs h2 .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--blue);color:var(--on);font:700 14px "Public Sans",sans-serif;margin-right:8px}
 .feat b{font:700 17px Archivo,sans-serif}
 .feat span.d{display:block;color:var(--mute);margin-top:6px}
 .hx h3{font:700 16px Archivo,sans-serif;margin:18px 0 6px}
@@ -163,7 +169,7 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 @media(max-width:700px){.res{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}.sheetwrap{position:static}.lrn>div:last-child{order:-1}.sync{margin-left:0;width:100%;flex-wrap:nowrap;justify-content:space-between}}
 @media(max-width:700px){
- nav{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;padding:4px 2px max(6px,env(safe-area-inset-bottom));background:var(--blue);border-top:0;box-shadow:0 -4px 14px rgba(0,0,0,.18)}
+ nav{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:4px 2px max(6px,env(safe-area-inset-bottom));background:var(--blue);border-top:0;box-shadow:0 -4px 14px rgba(0,0,0,.18)}
  nav button{flex-direction:column;justify-content:center;gap:2px;min-height:58px;padding:4px 0;border-radius:12px;font-size:12px;font-weight:700;border:0;margin:0 2px;color:var(--on)}
  nav button:hover{background:none}
  nav button .lbl{display:none}nav button .sl{display:block}
@@ -185,7 +191,7 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 <button type="button" data-v="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10"/></svg><span class="lbl">Home</span><span class="sl">Home</span></button>
 <button type="button" data-v="exams"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span class="lbl">Exams</span><span class="sl">Exams</span></button>
 <button type="button" data-v="learners"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 12 0v1M16 3.5a4 4 0 0 1 0 7.5M22 21v-1a6 6 0 0 0-4-5.6"/></svg><span class="lbl">Learners</span><span class="sl">Learners</span></button>
-<button type="button" data-v="sheets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h.01M9 17h.01M12 13h5M12 17h5"/></svg><span class="lbl">Answer sheets</span><span class="sl">Sheets</span></button>
+<button type="button" data-v="sheets" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h.01M9 17h.01M12 13h5M12 17h5"/></svg><span class="lbl">Answer sheets</span><span class="sl">Sheets</span></button>
 <button type="button" data-v="scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 12a3 3 0 1 0 6 0 3 3 0 0 0-6 0"/></svg><span class="lbl">Scan</span><span class="sl">Scan</span></button>
 <button type="button" data-v="results"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="lbl">Results</span><span class="sl">Results</span></button>
 <button type="button" data-v="support" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-9.2-9.2C1.6 7.4 4 4 7.4 4c2 0 3.6 1.1 4.6 2.7C13 5.1 14.6 4 16.6 4 20 4 22.4 7.4 21.2 10.8 19.5 15.4 12 20 12 20z"/></svg><span class="lbl">Support</span><span class="sl">Support</span></button>
@@ -202,8 +208,8 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 <details class="fold" id="howBox" open><summary>How it works</summary>
 <div class="feats">
 <button type="button" class="feat" data-go="learners"><span class="n">1</span><b>Learners</b><span class="d">Add your classes and paste your class list. Each learner gets an ID number in class record order, boys first.</span></button>
-<button type="button" class="feat" data-go="sheets"><span class="n">2</span><b>Answer sheets</b><span class="d">Design a multiple-choice sheet and print it as a PDF, 1, 2 or 4 to a page, blank or with names and IDs filled in.</span></button>
-<button type="button" class="feat" data-go="scan"><span class="n">3</span><b>Scan</b><span class="d">Pick the exam, set the answer key, then take a photo of each sheet. Scores save right away.</span></button>
+<button type="button" class="feat" data-go="newexam"><span class="n">2</span><b>New exam</b><span class="d">Name the exam, design its multiple-choice sheet and print it as a PDF, 1, 2 or 4 to a page, blank or with names and IDs filled in.</span></button>
+<button type="button" class="feat" data-go="scan"><span class="n">3</span><b>Scan</b><span class="d">Pick the exam and tap Live scan. Hold each sheet under the camera and its score saves by itself.</span></button>
 <button type="button" class="feat" data-go="results"><span class="n">4</span><b>Results</b><span class="d">See the mean, MPS and item analysis, and copy scores straight into your E-Class Record.</span></button>
 </div></details>
 <div id="bkWarn"></div>
@@ -271,15 +277,19 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 </section>
 
 <section class="view" id="v-sheets">
+<div class="alert dup" id="nxFor" hidden style="max-width:900px"></div>
 <div class="two">
 <div>
-<div class="box">
-<h2>Answer sheet</h2>
-<label for="sTitle">Title</label><input id="sTitle" placeholder="Term 2 Examination">
+<div class="box nxs">
+<h2><span class="n">1</span>Name and class</h2>
+<label for="sName">Exam name</label><input id="sName" placeholder="e.g. Quiz 3, Summative Test 2" autocomplete="off">
 <div class="row">
-<div><label for="sSubject">Subject</label><input id="sSubject" placeholder="English"></div>
 <div><label for="sClass">Class</label><select id="sClass"></select></div>
+<div><label for="sSubject">Subject</label><input id="sSubject" placeholder="English"></div>
 </div>
+</div>
+<div class="box nxs">
+<h2><span class="n">2</span>Answer sheet</h2>
 <div class="row">
 <div><label for="sItems">Items</label><input id="sItems" type="number" min="5" max="100" inputmode="numeric"></div>
 <div><label for="sChoices">Choices</label><select id="sChoices"><option value="4">A to D</option><option value="5">A to E</option></select></div>
@@ -289,12 +299,16 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 <div><label for="sPaper">Paper</label><select id="sPaper"><option value="letter">Short bond (Letter)</option><option value="a4">A4</option><option value="legal">Long bond (8.5 × 13 in)</option></select></div>
 <div><label for="sUp">Sheets per page</label><select id="sUp"><option value="1">1 per page</option><option value="2">2 per page</option><option value="4">4 per page</option></select></div>
 </div>
-<div class="row">
-<div><label for="sMode">Print</label><select id="sMode"><option value="named">One per learner, name and ID filled in</option><option value="blank">Blank sheets</option></select></div>
-</div>
+<label for="sTitle">Title printed on the sheet</label><input id="sTitle" placeholder="Same as the exam name">
 <label for="sSchool">School name on the sheet</label><input id="sSchool" placeholder="optional">
-<div class="btns"><button type="button" id="pdfGo">Download PDF</button></div>
+</div>
+<div class="box nxs">
+<h2><span class="n">3</span>Print</h2>
+<label for="sMode" style="margin-top:0">Sheets</label><select id="sMode"><option value="named">One per learner, name and ID filled in</option><option value="blank">Blank sheets</option></select>
+<div class="btns"><button type="button" id="pdfGo">Create exam and download PDF</button><button type="button" class="ghost" id="nxOnly">Create without printing</button></div>
 <p class="note" id="pdfNote"></p>
+<p class="note" id="nxNext">Next, you set the answer key on the Scan tab.</p>
+<p class="note" id="nxReuseP">Already printed sheets for another exam? <button type="button" class="linkbtn" id="nxReuse">Use the same sheets</button></p>
 </div>
 <div class="box">
 <p class="note" style="margin:0">Print at 100% (actual size), not "fit to page". Keep the four black corner squares clear of staples and writing: the scanner finds the sheet by them. Learners shade with a dark pencil and fill the circle completely.</p>
@@ -311,7 +325,7 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 <label for="xSel" style="margin-top:0">Exam to check</label><select id="xSel"></select>
 <p class="note" id="xInfo"></p>
 <div class="btns" style="margin-top:6px"><button type="button" class="link" id="keyOpen">Answer key</button><button type="button" class="link" id="xOpts" aria-expanded="false">More options</button></div>
-<div class="btns opts" id="xOptsBox" hidden><button type="button" class="ghost" id="xNew">+ New exam</button><button type="button" class="link" id="xRen">Rename</button><button type="button" class="link danger" id="xDel">Delete exam</button></div>
+<div class="btns opts" id="xOptsBox" hidden><button type="button" class="ghost" id="xNew">+ New exam</button><button type="button" class="ghost" id="xReuse">Reuse printed sheets</button><button type="button" class="link" id="xRen">Rename</button><button type="button" class="link danger" id="xDel">Delete exam</button></div>
 <div id="xForm" hidden style="margin-top:12px;border-top:1px solid var(--line);padding-top:4px">
 <label for="xName">Exam name</label><input id="xName" placeholder="e.g. Quiz 3, Summative Test 2">
 <label for="xCls">Class</label><select id="xCls"></select>
@@ -330,8 +344,14 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 <div>
 <div class="box scanbox">
 <h2>Scan sheets</h2>
-<div class="btns" style="margin-top:6px"><button type="button" id="camGo">Take photo</button><button type="button" class="ghost" id="picGo">Choose photos</button></div>
-<p class="note">Lay the sheet flat in good light. Fit the four black corner squares of one sheet in the photo, held straight above it. On 2 or 4 per page, one sheet per photo (cutting them apart helps).</p>
+<div class="btns" style="margin-top:6px"><button type="button" id="liveGo">Live scan</button><button type="button" class="ghost" id="camGo">Take photo</button><button type="button" class="ghost" id="picGo">Choose photos</button></div>
+<div id="live" hidden>
+<div class="livewrap" id="liveW"><video id="liveV" playsinline muted autoplay></video><canvas id="liveO"></canvas></div>
+<div class="livemsg" id="liveMsg" role="status" aria-live="polite"></div>
+<div class="btns" style="margin-top:0"><button type="button" class="ghost" id="liveStop">Stop camera</button><button type="button" class="link" id="liveSnd" aria-pressed="true">Sound on</button></div>
+<div id="liveLog"></div>
+</div>
+<p class="note" id="scanTip">Live scan: hold each sheet under the camera, and it saves by itself. Lay the sheet flat in good light. Fit the four black corner squares of one sheet in the photo, held straight above it. On 2 or 4 per page, one sheet per photo (cutting them apart helps).</p>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="file" id="pics" accept="image/*" multiple hidden>
 <div id="scanOut"></div>
 </div>
@@ -686,34 +706,70 @@ $("lt").addEventListener("click",e=>{const tr=e.target.closest("tr[data-l]");if(
   if(e.target.closest("[data-edit]")){tr.innerHTML=`<td><input type="number" value="${esc(l.lid)}" data-f="lid" aria-label="Learner ID" style="width:5.5em"></td><td><input value="${esc(l.name)}" data-f="name" aria-label="Name"></td><td><input value="${esc(l.zg||"")}" data-f="zg" aria-label="ZipGrade ID" style="width:7em"></td><td style="white-space:nowrap"><select data-f="sex" aria-label="Sex" style="width:auto"><option value="M"${l.sex=="M"?" selected":""}>M</option><option value="F"${l.sex!="M"?" selected":""}>F</option></select><button type="button" class="link" data-save>Save</button><button type="button" class="link danger" data-del>Remove</button></td>`;return}
   if(e.target.closest("[data-save]")){const v=k=>tr.querySelector(`[data-f=${k}]`).value.trim();const lid=+v("lid");if(learnersOf(l.cls).some(x=>x.id!=l.id&&+x.lid===lid)){toast(`ID ${lid} is already used`);return}put("learners",{...l,lid,name:v("name").toUpperCase(),zg:v("zg"),sex:v("sex")})}});
 
-// ================= Answer sheets =================
-const SK="asc-sheet-v1";let sh={title:"Term 2 Examination",subject:"English",items:40,choices:4,digits:3,paper:"letter",mode:"named",school:"",cls:"",up:"1"};
+// ================= New exam: name, class, sheet design, print =================
+const SK="asc-sheet-v1";let sh={name:"",title:"",subject:"English",items:40,choices:4,digits:3,paper:"letter",mode:"named",school:"",cls:"",up:"1"};
 try{Object.assign(sh,JSON.parse(localStorage.getItem(SK)||"{}"))}catch(e){}
-const SF={sTitle:"title",sSubject:"subject",sItems:"items",sChoices:"choices",sDigits:"digits",sPaper:"paper",sMode:"mode",sUp:"up",sSchool:"school",sClass:"cls"};
-for(const[id,k]of Object.entries(SF)){$(id).value=sh[k];$(id).addEventListener(id=="sItems"||id=="sTitle"||id=="sSubject"||id=="sSchool"?"input":"change",()=>{sh[k]=$(id).value;try{localStorage.setItem(SK,JSON.stringify(sh))}catch(e){}renderSheet()})}
-function sheetPeople(){const c=S.classes.get(sh.cls);if(!c)return{c:null,list:[]};const ls=learnersOf(c.id).sort((a,b)=>(a.sex==b.sex?0:a.sex=="M"?-1:1)||(+a.lid)-(+b.lid));return{c,list:ls}}
+const SF={sName:"name",sTitle:"title",sSubject:"subject",sItems:"items",sChoices:"choices",sDigits:"digits",sPaper:"paper",sMode:"mode",sUp:"up",sSchool:"school",sClass:"cls"};
+const shSave=()=>{try{localStorage.setItem(SK,JSON.stringify(sh))}catch(e){}};
+let printFor=null; // exam id when printing more sheets for an existing exam (design locked)
+for(const[id,k]of Object.entries(SF)){$(id).value=sh[k];$(id).addEventListener(["sItems","sTitle","sSubject","sSchool","sName"].includes(id)?"input":"change",()=>{if(printFor&&id!="sMode")return;sh[k]=$(id).value;shSave();renderSheet()})}
 const cfg=()=>({paper:sh.paper,items:+sh.items||40,choices:+sh.choices,digits:+sh.digits,up:+sh.up||1});
-const hdr=c=>({title:sh.title,subject:sh.subject,school:sh.school,cls:c?clsName(c):""});
+const hdr=c=>({title:sh.title.trim()||sh.name.trim()||"Answer Sheet",subject:sh.subject,school:sh.school,cls:c?clsName(c):""});
+// what the page prints now: a new design from the form, or an existing exam's own design
+function sheetJob(){const px=printFor&&S.exams.get(printFor);
+  if(px){const c=S.classes.get(px.cls)||null;return{x:px,c,list:c?learnersFor(px):[],h:px.hd,L:exLayout(px)}}
+  const c=S.classes.get(sh.cls)||null,h=hdr(c);const list=c?learnersOf(c.id).sort((a,b)=>(a.sex==b.sex?0:a.sex=="M"?-1:1)||(+a.lid)-(+b.lid)):[];
+  return{x:null,c,list,h,L:layout({...cfg(),h})}}
 function renderSheet(){
-  const cs=[...S.classes.values()];$("sClass").innerHTML=`<option value="">No class</option>`+cs.map(c=>`<option value="${esc(c.id)}"${c.id==sh.cls?" selected":""}>${esc(clsName(c))}</option>`).join("");
-  const{c,list}=sheetPeople();const h=hdr(c);const L=layout({...cfg(),h});const up=L.page.at.length;
-  const who=sh.mode=="named"?list.slice(0,up):[];const cellOps=Array.from({length:up},(_,k)=>sh.mode=="named"&&list.length?(who[k]?sheetOps(L,h,who[k]):[]):sheetOps(L,h,null));
+  if(printFor&&!S.exams.has(printFor))printFor=null;
+  const px=printFor&&S.exams.get(printFor);
+  const cs=[...S.classes.values()].sort((a,b)=>clsName(a).localeCompare(clsName(b),undefined,{numeric:true}));
+  const selC=px?px.cls:sh.cls;$("sClass").innerHTML=`<option value="">No class</option>`+cs.map(c=>`<option value="${esc(c.id)}"${c.id==selC?" selected":""}>${esc(clsName(c))}</option>`).join("");
+  for(const id of Object.keys(SF))if(id!="sMode")$(id).disabled=!!px;
+  if(px){$("sName").value=px.name||px.title;$("sSubject").value=px.subject||px.hd?.subject||"";$("sItems").value=px.items;$("sChoices").value=px.choices;$("sDigits").value=px.digits;$("sPaper").value=px.paper;$("sUp").value=px.up;$("sTitle").value=px.hd?.title||px.title||"";$("sSchool").value=px.hd?.school||""}
+  else for(const[id,k]of Object.entries(SF))if(id!="sClass"&&$(id).value!=String(sh[k]??""))$(id).value=sh[k]??"";
+  $("nxFor").hidden=!px;if(px)$("nxFor").innerHTML=`<b>Printing more sheets for ${esc(xLabel(px))}.</b> The design is locked so the new sheets match the ones already printed. <button type="button" class="linkbtn" id="nxBack">Make a new exam instead</button>`;
+  $("pdfGo").textContent=px?"Download PDF":"Create exam and download PDF";$("nxOnly").hidden=$("nxNext").hidden=$("nxReuseP").hidden=!!px;
+  $("nxReuseP").hidden=!!px||!S.exams.size;
+  const{c,list,h,L}=sheetJob();const up=L.page.at.length;const mode=sh.mode;
+  const who=mode=="named"?list.slice(0,up):[];const cellOps=Array.from({length:up},(_,k)=>mode=="named"&&list.length?(who[k]?sheetOps(L,h,who[k]):[]):sheetOps(L,h,null));
   const P=L.page,p=$("prev");p.setAttribute("viewBox",`0 0 ${P.W} ${P.H}`);p.style.setProperty("--ar",`${P.W}/${P.H}`);p.innerHTML=opsToSVG(pageOps(L,cellOps),P.W,P.H).replace(/^<svg[^>]*>|<\/svg>$/g,"");
-  const pages=sh.mode=="named"?Math.ceil(list.length/up):1;
-  $("prevNote").textContent=sh.mode=="named"?(c?(list.length?`Page 1 of ${pages} · ${list.length} learners, ${up} per page`:"This class has no learners yet."):"Pick a class to print one sheet per learner."):`Blank sheets, ${up} per page.`;
+  const pages=mode=="named"?Math.ceil(list.length/up):1;
+  $("prevNote").textContent=mode=="named"?(c?(list.length?`Page 1 of ${pages} · ${list.length} learners, ${up} per page`:"This class has no learners yet."):"Pick a class to print one sheet per learner."):`Blank sheets, ${up} per page.`;
   const w=[];if(list.some(l=>String(l.lid).length>L.dg))w.push(`Some IDs have more than ${L.dg} digits. Choose 4 ID digits.`);
   if(L.n>L.cap)w.push(`${up} per page fits up to ${L.cap} items with ${L.ch} choices. Lower the items or print fewer per page.`);
-  if(+sh.items>100||+sh.items<1)w.push("Items must be 1 to 100.");
-  if(sh.mode=="named"&&!c)w.push("Pick a class above to print one sheet per learner, or choose Blank sheets.");
-  $("pdfNote").innerHTML=w.map(t=>`<span class="warn" style="display:block">${esc(t)}</span>`).join("");$("pdfGo").disabled=L.n>L.cap;
+  if(!px&&(+sh.items>100||+sh.items<1))w.push("Items must be 1 to 100.");
+  if(mode=="named"&&!c)w.push("Pick a class above to print one sheet per learner, or choose Blank sheets.");
+  $("pdfNote").innerHTML=w.map(t=>`<span class="warn" style="display:block">${esc(t)}</span>`).join("");$("pdfGo").disabled=$("nxOnly").disabled=L.n>L.cap;
 }
-$("pdfGo").addEventListener("click",async()=>{
-  const{c,list}=sheetPeople();const h=hdr(c);const L=layout({...cfg(),h});const up=L.page.at.length;if(L.n>L.cap)return;
-  let pages=[];if(sh.mode=="named"){if(!list.length){toast(c?"This class has no learners yet":"Pick a class first");return}
+let nxArm=0;
+// make the exam from the form; null if something is missing
+function createExam(){const name=sh.name.trim();if(!name){toast("Enter the exam name");$("sName").focus();return null}
+  if(!sh.cls){toast("Pick the class");$("sClass").focus();return null}
+  const items=+sh.items;if(!(items>=1&&items<=100)){toast("Items must be 1 to 100");$("sItems").focus();return null}
+  const same=[...S.exams.values()].some(x=>x.cls==sh.cls&&(x.name||x.title).trim().toLowerCase()==name.toLowerCase());
+  if(same&&Date.now()-nxArm>4000){nxArm=Date.now();toast(`This class already has an exam named ${name}. Tap again to make another.`);return null}
+  const c=S.classes.get(sh.cls),h=hdr(c);
+  const e={paper:sh.paper,items,choices:+sh.choices,digits:+sh.digits,up:+sh.up||1,cls:sh.cls,title:h.title,subject:sh.subject||"",hd:h,name,id:uid(),key:Array(items).fill(-1)};
+  put("exams",e);sh.name="";sh.title="";shSave();$("sName").value=$("sTitle").value="";return e}
+function afterCreate(e){curX=e.id;keyShow=true;optsOpen=false;$("keyGrid").hidden=false;$("keyToggle").textContent="Hide key";$("scanOut").innerHTML="";go("scan");render();toast(`Created ${e.name}. Set its answer key next.`)}
+async function printPdf(job){const{c,list,h,L}=job;const up=L.page.at.length;if(L.n>L.cap)return false;
+  let pages=[];if(sh.mode=="named"){if(!list.length){toast(c?"This class has no learners yet":"Pick a class first");return false}
     for(let i=0;i<list.length;i+=up)pages.push(pageOps(L,list.slice(i,i+up).map(l=>sheetOps(L,h,l))))}
   else pages=[pageOps(L,Array.from({length:up},()=>sheetOps(L,h,null)))];
-  examFromSheet();const bytes=pdf(pages,L.page.W,L.page.H);const name=`${(sh.title||"Answer sheet").replace(/[^\w\- ]+/g,"").trim()}${c?" - "+c.section:""}.pdf`;
-  if(await saveFile(name,new Blob([bytes],{type:"application/pdf"})))toast(`${pages.length} page${pages.length>1?"s":""} saved`)});
+  const bytes=pdf(pages,L.page.W,L.page.H);const name=`${(job.x?.name||h.title||"Answer sheet").replace(/[^\w\- ]+/g,"").trim()}${c?" - "+c.section:""}.pdf`;
+  if(await saveFile(name,new Blob([bytes],{type:"application/pdf"}))){toast(`${pages.length} page${pages.length>1?"s":""} saved`);return true}return false}
+$("pdfGo").addEventListener("click",async()=>{
+  if(printFor){await printPdf(sheetJob());return}
+  const job=sheetJob();if(!sh.name.trim()){toast("Enter the exam name");$("sName").focus();return}if(!sh.cls){toast("Pick the class");$("sClass").focus();return}
+  if(sh.mode=="named"&&!job.list.length){toast(job.c?"This class has no learners yet. Choose Blank sheets, or add learners first.":"Pick a class first");return}
+  const e=createExam();if(!e)return;await printPdf({...job,x:e});afterCreate(e)});
+$("nxOnly").addEventListener("click",()=>{const e=createExam();if(e)afterCreate(e)});
+$("nxReuse").addEventListener("click",()=>{go("scan");optsOpen=true;renderScan();$("xReuse").click()});
+$("nxFor").addEventListener("click",e=>{if(e.target.id=="nxBack"){printFor=null;renderSheet()}});
+// open the New exam page, or the print page of an existing exam
+function openNewExam(){printFor=null;go("sheets");renderSheet();pageTitle();$("sName").focus()}
+function openPrint(id){printFor=id;go("sheets");renderSheet();pageTitle()}
 
 $("expGo").addEventListener("click",exportData);$("impFileBtn").addEventListener("click",()=>$("impFile").click());
 $("impFile").addEventListener("change",e=>{const f=e.target.files[0];if(f)importData(f);e.target.value=""});
@@ -723,8 +779,6 @@ let curX=null;
 const LETS="ABCDE";
 const exLayout=x=>layout({paper:x.paper,items:x.items,choices:x.choices,digits:x.digits,up:x.up,h:x.hd});
 const sig=x=>JSON.stringify([x.paper,+x.items,+x.choices,+x.digits,+x.up,x.cls,x.hd]);
-function examFromSheet(){const c=S.classes.get(sh.cls);const x={paper:sh.paper,items:+sh.items||40,choices:+sh.choices,digits:+sh.digits,up:+sh.up||1,cls:sh.cls||"",title:sh.title||"Answer Sheet",subject:sh.subject||"",hd:hdr(c)};
-  const old=[...S.exams.values()].find(e=>sig(e)===sig(x));if(old)return old;const e={...x,id:uid(),key:Array(x.items).fill(-1)};put("exams",e);return e}
 // answer key: key[i] is -1 (not set), one choice, or a list of choices that are all correct; bonus[i] gives everyone the point
 const acc=(x,i)=>{const k=x.key[i];return Array.isArray(k)?k:k>=0?[k]:[]};
 const isBonus=(x,i)=>!!(x.bonus&&x.bonus[i]);
@@ -744,8 +798,8 @@ function renderScan(){
   $("keyOpen").hidden=!x||!kFull;$("keyOpen").textContent=keyShow?"Hide answer key":"Answer key ✓ · edit";
   $("xOpts").hidden=!x;$("xOptsBox").hidden=x?!optsOpen:false;$("xOpts").textContent=$("xOptsBox").hidden?"More options":"Fewer options";$("xOpts").setAttribute("aria-expanded",String(!$("xOptsBox").hidden));
   const paperName={letter:"short bond",a4:"A4",legal:"long bond"};
-  $("xInfo").textContent=x?`${x.items} items · ${LETS.slice(0,x.choices).split("").join(", ")} · ${x.digits}-digit ID · ${x.up} per page · ${paperName[x.paper]||x.paper}. Scanned: ${[...S.results.values()].filter(r=>r.exam==x.id).length}.`:"Download answer sheets on the Answer sheets tab, or tap the button below, to create an exam.";
-  $("camGo").disabled=$("picGo").disabled=!x;
+  $("xInfo").textContent=x?`${x.items} items · ${LETS.slice(0,x.choices).split("").join(", ")} · ${x.digits}-digit ID · ${x.up} per page · ${paperName[x.paper]||x.paper}. Scanned: ${[...S.results.values()].filter(r=>r.exam==x.id).length}.`:"No exams yet. Tap + New exam to set one up.";
+  $("camGo").disabled=$("picGo").disabled=$("liveGo").disabled=!x;
   if(!x)return;
   const k=keyed(x);$("keyNote").innerHTML=(k==x.items?`All ${x.items} answers set.`:`<span class="warn">${x.items-k} of ${x.items} answers not set yet.</span> Set them below or scan a sheet shaded with the correct answers.`)+(keyAdj(x)?` ${esc(keyAdj(x))}`:"");
   if(!$("keyGrid").hidden)drawKey(x);
@@ -754,16 +808,16 @@ function renderScan(){
 }
 function drawKey(x){$("keyGrid").innerHTML=`<label class="note" style="display:flex;gap:8px;align-items:center;margin:10px 0 0"><input type="checkbox" id="keyMulti" style="width:auto"${multiKey?" checked":""}> Allow more than one correct answer (tap each correct letter)</label><p class="note" style="margin:4px 0 0">★ = bonus item: everyone with a scanned sheet gets the point. Scores update right away.</p><div class="kg">${x.key.map((k,i)=>`<div class="kr"><b>${i+1}</b>${Array.from({length:x.choices},(_,j)=>`<button type="button" data-i="${i}" data-j="${j}" aria-pressed="${acc(x,i).includes(j)}" aria-label="Item ${i+1} ${LETS[j]}">${LETS[j]}</button>`).join("")}<button type="button" class="star" data-i="${i}" data-bonus="1" aria-pressed="${isBonus(x,i)}" aria-label="Item ${i+1} bonus" title="Bonus">★</button></div>`).join("")}</div>`;
   $("keyMulti").addEventListener("change",e=>{multiKey=e.target.checked})}
-$("xSel").addEventListener("change",()=>{curX=$("xSel").value;keyShow=false;$("scanOut").innerHTML="";render();const x=S.exams.get(curX);if(x)renderPend(x)});
+$("xSel").addEventListener("change",()=>{liveStop();curX=$("xSel").value;keyShow=false;$("scanOut").innerHTML="";render();const x=S.exams.get(curX);if(x)renderPend(x)});
 const paperN={letter:"short bond",a4:"A4",legal:"long bond"};
 const designOf=x=>({paper:x.paper,items:+x.items,choices:+x.choices,digits:+x.digits,up:+x.up,title:x.title,subject:x.subject,hd:x.hd});
 const designName=d=>`"${d.hd?.title||d.title}" sheets · ${d.items} items · ${LETS.slice(0,d.choices)} · ${d.up} per page · ${paperN[d.paper]||d.paper}`;
 let designs=[];
-$("xNew").addEventListener("click",()=>{const f=$("xForm");f.hidden=false;$("xName").value="";
+$("xNew").addEventListener("click",()=>openNewExam());
+$("xReuse").addEventListener("click",()=>{if(!S.exams.size){openNewExam();return}const f=$("xForm");f.hidden=false;$("xName").value="";
   $("xCls").innerHTML=[...S.classes.values()].map(c=>`<option value="${esc(c.id)}"${c.id==(S.exams.get(curX)?.cls||sh.cls)?" selected":""}>${esc(clsName(c))}</option>`).join("");
-  const cur=S.classes.get(sh.cls);const fromSheet={paper:sh.paper,items:+sh.items||40,choices:+sh.choices,digits:+sh.digits,up:+sh.up||1,title:sh.title||"Answer Sheet",subject:sh.subject||"",hd:hdr(cur)};
-  const seen=new Set();designs=[];for(const d of[...[...S.exams.values()].sort((a,b)=>(b.at||0)-(a.at||0)).map(designOf),fromSheet]){const k=JSON.stringify(d);if(!seen.has(k)){seen.add(k);designs.push(d)}}
-  $("xSheet").innerHTML=designs.map((d,i)=>`<option value="${i}">${esc(designName(d))}${d===fromSheet?" (current Answer sheets settings)":""}</option>`).join("");$("xName").focus()});
+  const seen=new Set();designs=[];for(const d of[...[...S.exams.values()].sort((a,b)=>(b.at||0)-(a.at||0)).map(designOf)]){const k=JSON.stringify(d);if(!seen.has(k)){seen.add(k);designs.push(d)}}
+  $("xSheet").innerHTML=designs.map((d,i)=>`<option value="${i}">${esc(designName(d))}</option>`).join("");$("xName").focus()});
 $("xCancel").addEventListener("click",()=>{$("xForm").hidden=true});
 $("xMake").addEventListener("click",()=>{const name=$("xName").value.trim();if(!name){toast("Enter the exam name");$("xName").focus();return}const d=designs[+$("xSheet").value];if(!d)return;
   const e={...d,id:uid(),name,cls:$("xCls").value,key:Array(d.items).fill(-1)};put("exams",e);curX=e.id;keyShow=true;optsOpen=false;$("xForm").hidden=true;$("scanOut").innerHTML="";$("keyGrid").hidden=false;$("keyToggle").textContent="Hide key";render();toast(`Created ${name}. Set its answer key next.`)});
@@ -820,12 +874,12 @@ function renderPend(x){const ps=pend.filter(q=>q.x==x.id),out=$("scanOut");out.q
   out.appendChild(d);d.addEventListener("click",e=>{const b=e.target.closest("button[data-pi]");if(!b)return;const q=pend[+b.dataset.pi];if(q)showResult(x,q.r,q.c,q.L,false,q)})}
 function learnersFor(x){return learnersOf(x.cls).sort((a,b)=>(a.sex==b.sex?0:a.sex=="M"?-1:1)||(+a.lid)-(+b.lid))}
 const fmtT=t=>{try{return new Date(t).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}catch(e){return""}};
-function showResult(x,r,c,L,batch,pq){const done=()=>{if(pq){pend=pend.filter(q=>q!==pq);pq=null}};
+function showResult(x,r,c,L,batch,pq,saved){const done=()=>{if(pq){pend=pend.filter(q=>q!==pq);pq=null}};
   const ls=learnersFor(x);let who=r.id!=null?ls.find(l=>+l.lid===r.id):null;const ans=[...r.answers];
   // where else does this ID live?
   const other=!who&&r.id!=null?[...S.learners.values()].find(l=>+l.lid===r.id&&l.cls!==x.cls):null;
   const prevOf=()=>who?S.results.get(x.id+"_"+who.id):null;
-  let prev=prevOf(),dup=!!prev,decided=!dup;
+  let prev=prevOf(),dup=!!prev&&!saved,decided=!dup;
   const draw=()=>{const cc=document.createElement("canvas");cc.width=c.width;cc.height=c.height;cc.getContext("2d").drawImage(c,0,0);overlay(cc,L,r,x,ans);return cc};
   const save=()=>{if(!who)return;done();const id=x.id+"_"+who.id;put("results",{id,exam:x.id,learner:who.id,lid:who.lid,name:who.name,answers:ans.map(a=>a>=0?a:-1),flags:ans.map(a=>a<0?a:0),score:scoreOf(ans,x),n:x.items})};
   const out=$("scanOut");
@@ -840,17 +894,18 @@ function showResult(x,r,c,L,batch,pq){const done=()=>{if(pq){pend=pend.filter(q=
       ${keyed(x)<x.items?`<p class="warn">The answer key isn't complete, so this score isn't final.</p>`:""}
       ${note?`<p class="note">${note}</p>`:""}
       ${issues.length?`<p class="note"><b>${issues.length} item${issues.length>1?"s":""} to check</b> (blank or more than one shaded). Tap the answer you see, or leave it blank:</p>`+issues.map(([a,i])=>`<div class="fix"><b>${i+1}</b>${Array.from({length:x.choices},(_,j)=>`<button type="button" data-i="${i}" data-j="${j}">${LETS[j]}</button>`).join("")}<span class="tag">${a==-2?"more than one":"blank"}</span></div>`).join(""):`<p class="note">Every item read clearly.</p>`}
-      <div class="btns"><button type="button" id="nextGo">Scan next sheet</button></div>
+      <div class="btns"><button type="button" id="nextGo">${LV.on?"Continue live scan":"Scan next sheet"}</button></div>
       <p class="note">Green: correct. Red: wrong, with the right answer in yellow. Dots: blank or double.</p></div><div id="ovl"></div></div>`;
     $("ovl").appendChild(draw());
     $("whoSel")?.addEventListener("change",e=>{who=ls.find(l=>l.id==e.target.value)||null;if(!who)return;prev=prevOf();dup=!!prev;decided=!dup;if(decided){save();paint("Saved.")}else paint()});
     $("dupNew")?.addEventListener("click",()=>{decided=true;save();paint("Saved, replacing the earlier score.")});
-    $("dupKeep")?.addEventListener("click",()=>{done();out.innerHTML=`<p class="note">Kept the earlier score for ${esc(who.name)}. This scan was discarded.</p><div class="btns"><button type="button" id="nextGo">Scan next sheet</button></div>`;$("nextGo").addEventListener("click",()=>$("cam").click());renderPend(x)});
+    $("dupKeep")?.addEventListener("click",()=>{done();out.innerHTML=`<p class="note">Kept the earlier score for ${esc(who.name)}. This scan was discarded.</p><div class="btns"><button type="button" id="nextGo">${LV.on?"Continue live scan":"Scan next sheet"}</button></div>`;$("nextGo").addEventListener("click",nextSheet);renderPend(x)});
     out.querySelectorAll(".fix button").forEach(b=>b.addEventListener("click",()=>{ans[+b.dataset.i]=+b.dataset.j;if(who&&decided){save();paint("Updated and saved.")}else paint()}));
-    $("nextGo").addEventListener("click",()=>$("cam").click());
+    $("nextGo").addEventListener("click",nextSheet);
     renderPend(x);renderRecent(x)};
   let status;
   if(!who)status=r.id!=null?{t:"bad",m:`ID ${r.id}: not part of this section${other?` (${other.name})`:""}. Not saved.`}:{t:"bad",m:"Learner ID unreadable. Not saved."};
+  else if(saved)status={t:"ok",m:""};
   else if(dup){if(batch){status={t:"dup",m:`${who.name}: already scanned (${scoreOf(prev.answers,x)}). New scan reads ${scoreOf(ans,x)}. Kept the earlier score.`}}}
   else{save();status={t:"ok",m:`${who.name}: ${scoreOf(ans,x)} / ${keyed(x)||x.items} saved.`}}
   if(!batch){paint(status?.t=="ok"?"Saved.":"");out.scrollIntoView({block:"start"});if(status&&status.t!="ok")toast(status.t=="dup"?"Already scanned":"Not part of this section")}
@@ -862,6 +917,69 @@ $("camGo").addEventListener("click",()=>{scanMode="learner";$("cam").click()});$
 $("keyScan").addEventListener("click",()=>{scanMode="key";$("cam").click()});
 let scanMode="learner";
 for(const id of["cam","pics"])$(id).addEventListener("change",e=>{const fs=[...e.target.files];e.target.value="";if(fs.length)scanFiles(fs,scanMode);scanMode="learner"});
+
+// ================= live scan: keep the camera open and read sheets as they are held under it =================
+const LV={on:false,stream:null,paused:false,t:0,last:null,same:0,miss:0,clear:true,lastId:undefined,log:[],snd:true,ac:null};
+try{LV.snd=localStorage.getItem("asc-live-sound")!=="off"}catch(e){}
+const liveFrame=document.createElement("canvas");
+const nextSheet=()=>{if(LV.on)liveResume();else $("cam").click()};
+function liveMsg(t,cls){const m=$("liveMsg");m.className="livemsg"+(cls?" "+cls:"");m.innerHTML=t}
+function liveFlash(cls){const w=$("liveW");w.classList.remove("ok","bad");void w.offsetWidth;w.classList.add(cls);clearTimeout(LV.ft);LV.ft=setTimeout(()=>w.classList.remove("ok","bad"),cls=="ok"?700:1500)}
+function liveBeep(ok){try{navigator.vibrate?.(ok?60:[90,60,90])}catch(e){}
+  if(!LV.snd||!LV.ac)return;try{const a=LV.ac,o=a.createOscillator(),g=a.createGain();o.frequency.value=ok?880:240;o.connect(g);g.connect(a.destination);const t=a.currentTime;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.25,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+(ok?.15:.4));o.start(t);o.stop(t+.45)}catch(e){}}
+const HOLD="Hold one sheet flat under the camera with all four corner squares in view.";
+async function liveStart(){const x=S.exams.get(curX);if(!x)return;
+  if(!navigator.mediaDevices?.getUserMedia){toast("This browser can't open a live camera. Use Take photo.");return}
+  try{LV.ac=LV.ac||new (window.AudioContext||window.webkitAudioContext)();LV.ac.resume?.()}catch(e){}
+  try{LV.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}})}
+  catch(e){toast(e&&e.name=="NotAllowedError"?"Camera access was blocked. Allow the camera for this site, or use Take photo.":"Could not open the camera. Use Take photo.");return}
+  const v=$("liveV");v.srcObject=LV.stream;try{await v.play()}catch(e){}
+  Object.assign(LV,{on:true,paused:false,last:null,same:0,miss:0,clear:true,lastId:undefined,log:[]});
+  $("live").hidden=false;$("liveGo").hidden=true;$("scanOut").innerHTML="";liveMsg(HOLD);renderLiveLog();
+  $("live").scrollIntoView({block:"start",behavior:"smooth"});liveLoop()}
+function liveStop(){if(!LV.on&&!LV.stream)return;LV.on=false;clearTimeout(LV.t);if(LV.stream){LV.stream.getTracks().forEach(t=>t.stop());LV.stream=null}
+  $("liveV").srcObject=null;$("live").hidden=true;$("liveGo").hidden=false;const n=LV.log.length;if(n)toast(`Camera off. ${n} sheet${n>1?"s":""} saved.`)}
+function liveResume(){if(!LV.on)return;LV.paused=false;LV.clear=false;LV.miss=0;LV.last=null;$("scanOut").innerHTML="";liveMsg(HOLD);$("live").scrollIntoView({block:"start",behavior:"smooth"})}
+function liveLoop(){if(!LV.on)return;clearTimeout(LV.t);LV.t=setTimeout(liveTick,200)}
+function drawLiveBox(r,L,W,H){const o=$("liveO");if(o.width!==W||o.height!==H){o.width=W;o.height=H}const cx=o.getContext("2d");cx.clearRect(0,0,W,H);if(!r||!r.ok)return;
+  const mk=L.markers.map(m=>proj(r.h,m.x+m.s/2,m.y+m.s/2));const q=[mk[0],mk[1],mk[3],mk[2]];
+  cx.strokeStyle="#4caf50";cx.lineWidth=Math.max(3,W/180);cx.beginPath();q.forEach(([u,v],i)=>i?cx.lineTo(u,v):cx.moveTo(u,v));cx.closePath();cx.stroke()}
+function liveTick(){if(!LV.on)return;
+  if(LV.stream&&LV.stream.getVideoTracks().every(t=>t.readyState=="ended")){liveStop();toast("The camera stopped. Tap Live scan to start again.");return}
+  if(LV.paused||document.hidden){liveLoop();return}
+  const v=$("liveV"),x=S.exams.get(curX);if(!x){liveStop();return}
+  if(!v.videoWidth){liveLoop();return}
+  const k=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight)),W=Math.round(v.videoWidth*k),H=Math.round(v.videoHeight*k);
+  const c=liveFrame;if(c.width!==W||c.height!==H){c.width=W;c.height=H}const cx=c.getContext("2d",{willReadFrequently:true});cx.drawImage(v,0,0,W,H);
+  const d=cx.getImageData(0,0,W,H).data,g=new Uint8Array(W*H);for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;
+  const L=exLayout(x);let r;try{r=scanSheet(g,W,H,L)}catch(e){r={ok:false}}
+  drawLiveBox(r,L,W,H);
+  if(!r.ok){if(++LV.miss>=2){LV.clear=true;LV.last=null;LV.same=0}if(LV.clear&&!LV.hold){LV.hold=true;setTimeout(()=>{LV.hold=false;if(LV.on&&!LV.paused&&LV.clear&&LV.miss>=2)liveMsg(HOLD)},1600)}liveLoop();return}
+  LV.miss=0;
+  if(!LV.clear&&r.id===LV.lastId){liveLoop();return} // the sheet just saved is still in view
+  const key=r.id+"|"+r.answers.join(",");if(key===LV.last)LV.same++;else{LV.last=key;LV.same=1}
+  if(LV.same<2){if(LV.clear)liveMsg("Reading… hold still.");liveLoop();return} // wait for two matching reads in a row
+  const snap=document.createElement("canvas");snap.width=W;snap.height=H;snap.getContext("2d").drawImage(c,0,0);
+  LV.clear=false;LV.lastId=r.id;LV.last=null;LV.same=0;
+  liveHandle(x,r,snap,L);liveLoop()}
+function liveHandle(x,r,c,L){const who=r.id!=null?learnersFor(x).find(l=>+l.lid===r.id):null,prev=who?S.results.get(x.id+"_"+who.id):null;
+  const hps=keyed(x)||x.items;
+  if(prev&&prev.answers.length==r.answers.length&&prev.answers.every((a,i)=>a===(r.answers[i]>=0?r.answers[i]:-1))){liveMsg(`<b>${esc(who.name)}</b> is already saved (${scoreOf(prev.answers,x)} / ${hps}). Next sheet.`);return}
+  if(!who||prev){LV.paused=true;liveBeep(false);liveFlash("bad");
+    liveMsg(who?`<b>${esc(who.name)}</b> was already scanned with a different reading. Choose below which to keep.`:r.id!=null?`ID ${esc(r.id)} is not in this class. See below.`:"The Learner ID could not be read. Pick the learner below.","bad");
+    showResult(x,r,c,L,false);$("scanOut").scrollIntoView({block:"start",behavior:"smooth"});return}
+  showResult(x,r,c,L,true);
+  const sc=scoreOf(r.answers,x),issues=r.answers.filter(a=>a<0).length;
+  LV.log.unshift({lid:who.lid,name:who.name,sc,hps,issues,r,c,L});liveBeep(true);liveFlash("ok");
+  liveMsg(`<b>${esc(who.name)}</b> · ${sc} / ${hps} saved${issues?` · <span class="warn" style="font-size:inherit">${issues} item${issues>1?"s":""} blank or double</span>`:""}. Next sheet.`,"ok");
+  renderLiveLog();renderRecent(x)}
+function renderLiveLog(){const g=LV.log;$("liveLog").innerHTML=g.length?`<p class="note" style="margin:6px 0 0"><b>${g.length} saved with the camera.</b>${g.some(q=>q.issues)?" Tap Check to look at blank or double items.":""}</p><div class="scroll livelog"><table><tbody>${g.slice(0,12).map((q,i)=>`<tr><td class="num">${esc(q.lid)}</td><td>${esc(q.name)}</td><td class="num"><b>${q.sc}</b> / ${q.hps}</td><td class="num">${q.issues?`<button type="button" class="ghost" data-lc="${i}">Check ${q.issues}</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:""}
+$("liveLog").addEventListener("click",e=>{const b=e.target.closest("[data-lc]");if(!b)return;const q=LV.log[+b.dataset.lc],x=S.exams.get(curX);if(!q||!x)return;
+  LV.paused=true;liveMsg("Paused. Check the sheet below, then tap Continue live scan.");showResult(x,q.r,q.c,q.L,false,null,true);q.issues=0;renderLiveLog();$("scanOut").scrollIntoView({block:"start",behavior:"smooth"})});
+$("liveGo").addEventListener("click",liveStart);$("liveStop").addEventListener("click",liveStop);
+const sndLabel=()=>{$("liveSnd").textContent=LV.snd?"Sound on":"Sound off";$("liveSnd").setAttribute("aria-pressed",String(LV.snd))};sndLabel();
+$("liveSnd").addEventListener("click",()=>{LV.snd=!LV.snd;try{localStorage.setItem("asc-live-sound",LV.snd?"on":"off")}catch(e){}sndLabel()});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible"&&LV.on)liveLoop()});
 
 // ================= Results =================
 let curR=null;
@@ -1110,9 +1228,9 @@ function renderHome(){renderBackup();
   if(S.ready||S.classes.size){const has=S.classes.size>0;if(has!==howHad){howHad=has;$("howBox").open=!has}}
   const h=new Date().getHours();$("hello").textContent=(h<12?"Good morning":h<18?"Good afternoon":"Good evening")+", teacher!";
   const xs=[...S.exams.values()];
-  if(!xs.length){$("homeEx").innerHTML=`<div class="empty">No exams yet. ${S.classes.size?"Print an answer sheet, or make a new exam on the Scan tab.":"Start by adding a class on the Learners tab."}</div>`;return}
+  if(!xs.length){$("homeEx").innerHTML=`<div class="empty">No exams yet. ${S.classes.size?`Make your first one.<div class="btns" style="justify-content:center"><button type="button" data-go="newexam">+ New exam</button></div>`:`Start by adding a class.<div class="btns" style="justify-content:center"><button type="button" data-go="learners">Add a class</button></div>`}</div>`;return}
   const recent=[...xs].sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,5);
-  $("homeEx").innerHTML=`<p class="note" style="margin:0">Most recent ${recent.length} of ${xs.length}.</p>`+examListHtml(recent,false)+(xs.length>recent.length?`<div class="btns"><button type="button" class="ghost" data-go="exams">See all ${xs.length} exams</button></div>`:`<div class="btns"><button type="button" class="ghost" data-go="exams">Open the Exams tab</button></div>`);
+  $("homeEx").innerHTML=`<p class="note" style="margin:0">Most recent ${recent.length} of ${xs.length}.</p>`+examListHtml(recent,false)+(xs.length>recent.length?`<div class="btns"><button type="button" data-go="newexam">+ New exam</button><button type="button" class="ghost" data-go="exams">See all ${xs.length} exams</button></div>`:`<div class="btns"><button type="button" data-go="newexam">+ New exam</button><button type="button" class="ghost" data-go="exams">Open the Exams tab</button></div>`);
 }
 function examListHtml(xs,full){
   const groups=new Map();for(const x of xs){const k=S.classes.has(x.cls)?x.cls:"";if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x)}
@@ -1120,7 +1238,7 @@ function examListHtml(xs,full){
   const rsBy=new Map();for(const r of S.results.values()){if(!rsBy.has(r.exam))rsBy.set(r.exam,[]);rsBy.get(r.exam).push(r)}
   return order.map(k=>{const c=S.classes.get(k),n=k?[...S.learners.values()].filter(l=>l.cls==k).length:0;
     const rows=groups.get(k).sort((a,b)=>(b.at||0)-(a.at||0)).map(x=>{const rs=rsBy.get(x.id)||[],hps=keyed(x),avg=rs.length&&hps?rs.reduce((s,r)=>s+scoreOf(r.answers,x),0)/rs.length:null,subj=x.subject||x.hd?.subject||"";
-      return`<tr><td><b>${esc(x.name||x.title)}</b>${subj?` <span class="note">${esc(subj)}</span>`:""}${hps<x.items?`<br><span class="note">${hps?`Key: ${hps} of ${x.items} items set`:"No answer key yet"}</span>`:""}</td><td class="num hide">${x.items} items</td><td class="num">${rs.length}${n?" / "+n:""} scanned${(()=>{const st=statusOf(x);return st.missing.length?`<br><button type="button" class="badge" data-miss="${esc(x.id)}" aria-expanded="${homeOpen.has("m"+x.id)}">${st.missing.length} missing</button>`:n?`<br><span class="okc" style="font-size:13px;font-weight:700">All accounted for</span>`:""})()}</td><td class="num hide">${avg==null?"–":"avg "+avg.toFixed(1)}</td><td><div class="btns"><button type="button" data-hs="${esc(x.id)}">Scan</button><button type="button" class="ghost" data-hr="${esc(x.id)}">Results</button>${full?`<button type="button" class="ghost" data-hx="${esc(x.id)}" title="Download Excel">Excel</button>`:""}</div></td></tr>${homeOpen.has("m"+x.id)?`<tr class="missrow"><td colspan="5">${missingHtml(x)}</td></tr>`:""}`}).join("");
+      return`<tr><td><b>${esc(x.name||x.title)}</b>${subj?` <span class="note">${esc(subj)}</span>`:""}${hps<x.items?`<br><span class="note">${hps?`Key: ${hps} of ${x.items} items set`:"No answer key yet"}</span>`:""}</td><td class="num hide">${x.items} items</td><td class="num">${rs.length}${n?" / "+n:""} scanned${(()=>{const st=statusOf(x);return st.missing.length?`<br><button type="button" class="badge" data-miss="${esc(x.id)}" aria-expanded="${homeOpen.has("m"+x.id)}">${st.missing.length} missing</button>`:n?`<br><span class="okc" style="font-size:13px;font-weight:700">All accounted for</span>`:""})()}</td><td class="num hide">${avg==null?"–":"avg "+avg.toFixed(1)}</td><td><div class="btns"><button type="button" data-hs="${esc(x.id)}">Scan</button><button type="button" class="ghost" data-hr="${esc(x.id)}">Results</button>${full?`<button type="button" class="ghost" data-hx="${esc(x.id)}" title="Download Excel">Excel</button><button type="button" class="ghost" data-hp="${esc(x.id)}" title="Print more answer sheets">Print</button>`:""}</div></td></tr>${homeOpen.has("m"+x.id)?`<tr class="missrow"><td colspan="5">${missingHtml(x)}</td></tr>`:""}`}).join("");
     return`<div class="hcls"><h3>${k?esc(clsName(c)):"No class"}${c?.sy?` <span class="note">SY ${esc(c.sy)}</span>`:""}</h3>${k&&full?`<button type="button" class="ghost" data-grid="${esc(k)}" aria-expanded="${homeOpen.has("g"+k)}">${homeOpen.has("g"+k)?"Hide checklist":"Class checklist"}</button>`:""}</div>${full&&homeOpen.has("g"+k)?gridHtml(k,[...S.exams.values()].filter(x=>x.cls==k)):""}<div class="scroll"><table><tbody>${rows}</tbody></table></div>`}).join("");
 }
 let eCls="";
@@ -1131,14 +1249,15 @@ function renderExams(){const xs=[...S.exams.values()],ck=x=>S.classes.has(x.cls)
   const q=$("eFind").value.trim().toLowerCase();
   const shown=xs.filter(x=>(!eCls||ck(x)==eCls)&&(!q||[x.name,x.title,x.subject,x.hd?.subject,S.classes.get(x.cls)?clsName(S.classes.get(x.cls)):x.hd?.cls].join(" ").toLowerCase().includes(q)));
   $("eCount").textContent=xs.length?`Showing ${shown.length} of ${xs.length} exams.`:"";
-  $("exList").innerHTML=!xs.length?`<div class="empty">No exams yet. Tap + New exam, or download answer sheets on the Answer sheets tab.</div>`:shown.length?examListHtml(shown,true):`<div class="empty">No exams match.</div>`;
+  $("exList").innerHTML=!xs.length?`<div class="empty">No exams yet. Tap + New exam to set one up.</div>`:shown.length?examListHtml(shown,true):`<div class="empty">No exams match.</div>`;
 }
 $("eFind").addEventListener("input",renderExams);$("eCls").addEventListener("change",e=>{eCls=e.target.value;renderExams()});
-$("eNew").addEventListener("click",()=>{go("scan");$("xNew").click()});
-const go=v=>{document.querySelector(`nav button[data-v="${v}"]`)?.click();window.scrollTo(0,0)};
+$("eNew").className="";$("eNew").addEventListener("click",()=>openNewExam());
+const go=v=>{if(v=="newexam"){openNewExam();return}document.querySelector(`nav button[data-v="${v}"]`)?.click();window.scrollTo(0,0)};
 const listClick=e=>{const f=e.target.closest("[data-go]");if(f){go(f.dataset.go);return}
   const t=e.target.closest("[data-miss],[data-grid]");if(t){const k=t.dataset.miss?"m"+t.dataset.miss:"g"+t.dataset.grid;homeOpen.has(k)?homeOpen.delete(k):homeOpen.add(k);renderHome();renderExams();return}
   const xl=e.target.closest("[data-hx]");if(xl){curR=xl.dataset.hx;renderResults();$("xlsGo")?.click();return}
+  const hp=e.target.closest("[data-hp]");if(hp){openPrint(hp.dataset.hp);return}
   const s=e.target.closest("[data-hs]");if(s){curX=s.dataset.hs;$("scanOut").innerHTML="";render();go("scan");return}
   const r=e.target.closest("[data-hr]");if(r){curR=r.dataset.hr;render();go("results")}};
 $("v-home").addEventListener("click",listClick);$("v-exams").addEventListener("click",listClick);
@@ -1153,10 +1272,10 @@ $("qrSave").addEventListener("click",async()=>{
   catch(e){toast("Could not save the QR. Press and hold the QR image to save it.")}});
 function pageTitle(){const v=document.querySelector("nav button[aria-current=page]")?.dataset.v||"home",t=$("ptitle");
   const ex=id=>{const x=S.exams.get(id);if(!x)return"";const c=S.classes.get(x.cls);return esc(x.name||x.title)+(c?" – "+esc(c.section):x.hd?.cls?" – "+esc(x.hd.cls):"")};
-  const T={exams:["Exams","All your exams by section"],learners:["Learners","Classes and class lists"],sheets:["Answer sheets","Design and print"],scan:["Scan",ex(curX)||"No exam picked yet"],results:["Results",ex(curR)||"No exam picked yet"],support:["Support","Buy the teacher a coffee"]}[v];
+  const T={exams:["Exams","All your exams by section"],learners:["Learners","Classes and class lists"],sheets:printFor&&S.exams.get(printFor)?["Print sheets",ex(printFor)]:["New exam","Name it, design the answer sheet, print, then set the key"],scan:["Scan",ex(curX)||"No exam picked yet"],results:["Results",ex(curR)||"No exam picked yet"],support:["Support","Buy the teacher a coffee"]}[v];
   t.hidden=!T;if(T)t.innerHTML=`${T[0]}<small>${T[1]}</small>`}
 function render(){renderHome();renderExams();renderLearners();renderSheet();renderScan();renderResults();pageTitle()}
-document.querySelector("nav").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;document.querySelectorAll("nav button").forEach(x=>x.removeAttribute("aria-current"));b.setAttribute("aria-current","page");document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id=="v-"+b.dataset.v));if(location.hash!=="#"+b.dataset.v)history.replaceState(null,"","#"+b.dataset.v);pageTitle()});
+document.querySelector("nav").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;if(b.dataset.v!="scan")liveStop();document.querySelectorAll("nav button").forEach(x=>x.removeAttribute("aria-current"));b.setAttribute("aria-current","page");document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id=="v-"+b.dataset.v));if(location.hash!=="#"+b.dataset.v)history.replaceState(null,"","#"+b.dataset.v);pageTitle()});
 const h0=location.hash.slice(1);if(h0)document.querySelector(`nav button[data-v="${h0}"]`)?.click();
 render();
 // offline: keep a copy of the app on this device (only on the real website, not inside Claude)
