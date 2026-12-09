@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Answer Sheet Checker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Sheet Checker">
+<meta name="theme-color" content="#1f4fbf">
 <meta name="claude:search" content="A teacher's bubble sheet checker. Keep class lists with learner IDs, design and print multiple-choice answer sheets as PDF, blank or with each learner's name and ID already filled in, and later scan and record scores. Looks like a printed answer sheet with blue ink and corner marks.">
 <script>try{const t=localStorage.getItem("asc-theme");if(t=="dark"||t=="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -72,6 +77,8 @@ tr.sexrow td{background:var(--panel);font-weight:700;font-size:14px}
 .soon ol{padding-left:20px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
 .toast.on{opacity:1}
+.savewarn{position:sticky;top:0;z-index:60;margin:0;padding:12px max(4vw,16px);background:var(--red);color:var(--on);font-weight:600;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}.savewarn[hidden]{display:none}.savewarn button{background:var(--on);color:var(--red);border:0}
+.keycmp{border:2px solid var(--blue);border-radius:10px;padding:12px 14px;margin:10px 0}.keycmp ul{margin:6px 0;padding-left:20px;max-height:12em;overflow:auto}
 .scanbox{min-height:200px}
 .res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:14px;align-items:start}
 .res canvas{width:100%;height:auto;border-radius:6px;border:1px solid var(--line);background:#fff}
@@ -167,6 +174,7 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 </nav>
 <div class="sync"><span id="sync">Connecting…</span><button type="button" id="saveNow">Save</button><button type="button" class="ghost" id="ioGo">Backup</button><button type="button" class="ghost" id="themeBtn" aria-label="Switch light or dark theme">Night mode</button><button type="button" class="ghost" id="reloadNow" title="Reload the app to get the latest version">Refresh</button></div>
 </header>
+<div class="savewarn" id="saveErr" role="alert" hidden><span>This device could not save your latest changes. Export your data now so nothing is lost.</span><button type="button" id="saveErrGo">Export data now</button></div>
 <main>
 <p class="ptitle" id="ptitle" hidden></p>
 <section class="view on" id="v-home">
@@ -179,6 +187,7 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 <button type="button" class="feat" data-go="scan"><span class="n">3</span><b>Scan</b><span class="d">Pick the exam, set the answer key, then take a photo of each sheet. Scores save right away.</span></button>
 <button type="button" class="feat" data-go="results"><span class="n">4</span><b>Results</b><span class="d">See the mean, MPS and item analysis, and copy scores straight into your E-Class Record.</span></button>
 </div>
+<div id="bkWarn"></div>
 <h2>Recent exams</h2>
 <div id="homeEx" class="hx"></div>
 <div class="box" id="ioBox" style="margin-top:22px;max-width:760px">
@@ -188,6 +197,7 @@ table.grid{font-size:14px;width:auto;min-width:100%}
 <div class="btns"><button type="button" id="expGo">Export data</button><button type="button" class="ghost" id="impFileBtn">Import data</button></div>
 <input type="file" id="impFile" accept=".json,application/json" hidden>
 <div id="ioMsg"></div>
+<p class="note" id="bkLast"></p>
 </div>
 <p class="credit">Developed by<br><b>Mr. Michael Carl S. Divinaflor</b><br>Teacher - III<br>Lawang Bato Elementary School<br>Valenzuela City</p>
 <p class="privacy">Your learners, keys and scores are saved only in this browser. Photos are read on this device and never uploaded. Use Backup &amp; transfer above to keep a copy or move it to another device.</p>
@@ -486,18 +496,60 @@ const WHERE=(window.navigator.standalone||window.matchMedia?.("(display-mode: st
 const KINDS=["classes","learners","exams","results"];
 const LS="asc-local-v1";
 const S={classes:new Map(),learners:new Map(),exams:new Map(),results:new Map(),dead:new Map(),mode:"local",ready:false,cloud:null};
-const loadLocal=()=>{try{const j=JSON.parse(localStorage.getItem(LS)||"{}");for(const k of[...KINDS,"dead"])S[k]=new Map(Object.entries(j[k]||{}))}catch(e){}};
-const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(Object.fromEntries([...KINDS,"dead"].map(k=>[k,Object.fromEntries(S[k])]))));if(S.mode=="local")setSync("All changes saved in "+WHERE+" · "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}catch(e){toast("This browser could not save. Export your data to keep it.")}};
+// device storage: IndexedDB (large, one record per item); falls back to localStorage if the browser has no IndexedDB
+const IDB={db:null,dirty:new Map(),t:0,busy:null};
+const SEP="\t";
+const loadLocal=()=>{try{const j=JSON.parse(localStorage.getItem(LS)||"{}");for(const k of[...KINDS,"dead"])S[k]=new Map(Object.entries(j[k]||{}));return Object.keys(j).length>0}catch(e){return false}};
+function saveFailed(){$("saveErr").hidden=false;setSync("Not saved on this device. Export your data.")}
+function saveOk(){$("saveErr").hidden=true;if(S.mode=="local")setSync("All changes saved in "+WHERE+" · "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}
+const saveLS=()=>{try{localStorage.setItem(LS,JSON.stringify(Object.fromEntries([...KINDS,"dead"].map(k=>[k,Object.fromEntries(S[k])]))));saveOk();return true}catch(e){saveFailed();return false}};
+const touch=(kind,id)=>{if(IDB.db)IDB.dirty.set(kind+SEP+id,[kind,id])};
+function idbOpen(){return new Promise(ok=>{try{const r=indexedDB.open("answer-sheet-checker",1);r.onupgradeneeded=()=>r.result.createObjectStore("o");r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null);r.onblocked=()=>ok(null)}catch(e){ok(null)}})}
+function idbAll(db){return new Promise((ok,no)=>{try{const out=[],q=db.transaction("o").objectStore("o").openCursor();q.onsuccess=()=>{const c=q.result;if(c){out.push([c.key,c.value]);c.continue()}else ok(out)};q.onerror=()=>no(q.error)}catch(e){no(e)}})}
+function idbFlush(){
+  if(!IDB.db)return Promise.resolve(saveLS());
+  clearTimeout(IDB.t);if(IDB.busy)return IDB.busy.then(()=>idbFlush());
+  if(!IDB.dirty.size){saveOk();return Promise.resolve(true)}
+  const batch=[...IDB.dirty.values()];IDB.dirty.clear();
+  IDB.busy=new Promise(ok=>{let tx;try{tx=IDB.db.transaction("o","readwrite");const st=tx.objectStore("o");for(const[kind,id]of batch){const v=S[kind]?.get(id);if(v)st.put(v,kind+SEP+id);else st.delete(kind+SEP+id)}}catch(e){for(const[kind,id]of batch)touch(kind,id);saveFailed();ok(false);return}
+    tx.oncomplete=()=>{saveOk();ok(true)};tx.onerror=tx.onabort=()=>{for(const[kind,id]of batch)touch(kind,id);saveFailed();ok(false)}}).finally(()=>{IDB.busy=null});
+  return IDB.busy}
+// saveLocal: write changes soon (IndexedDB) or now (localStorage)
+const saveLocal=()=>{if(!IDB.db)return saveLS();clearTimeout(IDB.t);IDB.t=setTimeout(idbFlush,150)};
+async function loadStore(){
+  IDB.db=await idbOpen();
+  if(IDB.db){let rows=null;try{rows=await idbAll(IDB.db)}catch(e){}
+    if(rows&&rows.length){for(const[k,v]of rows){const i=k.indexOf(SEP),kind=k.slice(0,i),id=k.slice(i+1);if(S[kind] instanceof Map)S[kind].set(id,v)}return}
+    if(rows&&loadLocal()){ // first run after the update: move this device's data out of the small localStorage
+      for(const k of[...KINDS,"dead"])for(const id of S[k].keys())touch(k,id);
+      const want=IDB.dirty.size;if(await idbFlush()){let n=-1;try{n=(await idbAll(IDB.db)).length}catch(e){}if(n===want){try{localStorage.removeItem(LS)}catch(e){}}}return}
+    if(rows)return}
+  IDB.db=null;loadLocal()}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-async function put(kind,obj,keepTime){if(!keepTime)obj={...obj,at:Date.now()};S[kind].set(obj.id,obj);S.dead.delete(obj.id);render();
+async function put(kind,obj,keepTime){if(!keepTime)obj={...obj,at:Date.now()};S[kind].set(obj.id,obj);S.dead.delete(obj.id);touch(kind,obj.id);touch("dead",obj.id);render();
   if(S.cloud){try{const{id,...body}=obj;await S.cloud[kind].doc(id).set(body)}catch(e){toast(e&&e.code=="quota_exceeded"?"Storage is full. Remove old classes first.":"Could not save to the cloud. Check your connection.")}}else saveLocal()}
-async function del(kind,id){S[kind].delete(id);S.dead.set(id,{kind,at:Date.now()});render();if(S.cloud){try{await S.cloud[kind].doc(id).delete()}catch(e){toast("Could not delete. Check your connection.")}}else saveLocal()}
+// delete many items at once ([kind,id] pairs): one redraw and one save
+async function delMany(list){const at=Date.now();for(const[kind,id]of list){S[kind].delete(id);S.dead.set(id,{kind,at});touch(kind,id);touch("dead",id)}render();
+  if(S.cloud){for(const[kind,id]of list){try{await S.cloud[kind].doc(id).delete()}catch(e){toast("Could not delete. Check your connection.");break}}}else saveLocal()}
+const del=(kind,id)=>delMany([[kind,id]]);
+const resultsWhere=f=>[...S.results.values()].filter(f).map(r=>["results",r.id]);
+// scores of deleted learners, exams or classes: remove them (they stay out of exports too)
+function orphans(){const gone=(kind,id)=>S.dead.get(id)?.kind==kind;const out=[];
+  for(const x of S.exams.values())if(x.cls&&gone("classes",x.cls))out.push(["exams",x.id]);
+  const deadX=new Set(out.map(o=>o[1]));
+  for(const r of S.results.values())if(deadX.has(r.exam)||gone("exams",r.exam)||gone("learners",r.learner))out.push(["results",r.id]);
+  for(const l of S.learners.values())if(gone("classes",l.cls))out.push(["learners",l.id]);
+  return out}
 function setSync(t){$("sync").textContent=t}
-loadLocal();
+$("saveErrGo").addEventListener("click",()=>exportData());
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="hidden"&&!S.cloud)idbFlush()});
+window.addEventListener("pagehide",()=>{if(!S.cloud)idbFlush()});
 (async()=>{
+  await loadStore();
+  try{navigator.storage?.persist?.()}catch(e){}
   let db=null,user=null,me=null;
   try{[db,user]=await Promise.all([window.claude?.use?.("db"),window.claude?.use?.("user")]);me=user?await user.id():null}catch(e){}
-  if(!db||!me){setSync("Saved in "+WHERE+". Tap Backup to copy or move it.");S.ready=true;render();return}
+  if(!db||!me){setSync("Saved in "+WHERE+". Tap Backup to copy or move it.");S.ready=true;const o=orphans();if(o.length)await delMany(o);else render();return}
   const base=db.doc("data/users/"+me+"/app");S.cloud=Object.fromEntries(KINDS.map(k=>[k,base.collection(k)]));S.mode="cloud";
   const local=Object.fromEntries(KINDS.map(k=>[k,new Map(S[k])]));
   let got=0;const timer=setTimeout(()=>setSync("Can't reach your saved data yet"),10000);
@@ -509,7 +561,7 @@ loadLocal();
 async function migrate(local){ // move anything saved on this device before sign-in
   if(!local.classes.size)return;let moved=0;
   for(const kind of KINDS)for(const[id,o]of local[kind])if(!S[kind].has(id)){await put(kind,o);moved++}
-  if(moved){try{localStorage.removeItem(LS)}catch(e){}toast("Moved this device's classes to your account")}}
+  if(moved){try{localStorage.removeItem(LS)}catch(e){}if(IDB.db){try{IDB.db.transaction("o","readwrite").objectStore("o").clear()}catch(e){}}toast("Moved this device's classes to your account")}}
 
 
 // save a file: inside Claude use its download prompt; in any other browser, a normal download
@@ -520,17 +572,30 @@ async function saveFile(name,blob){
   catch(e){toast("Could not save the file in this browser.");return false}}
 const today=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 async function exportData(){const data={app:"answer-sheet-checker",version:1,exported:new Date().toString(),classes:[...S.classes.values()],learners:[...S.learners.values()],exams:[...S.exams.values()],results:[...S.results.values()],deleted:Object.fromEntries(S.dead),sheet:sh};
-  if(await saveFile(`answer-sheet-checker-data-${today()}.json`,new Blob([JSON.stringify(data,null,1)],{type:"application/json"})))toast(`Exported ${data.classes.length} classes and ${data.learners.length} learners`)}
+  if(await saveFile(`answer-sheet-checker-data-${today()}.json`,new Blob([JSON.stringify(data,null,1)],{type:"application/json"}))){try{localStorage.setItem("asc-last-backup",String(Date.now()))}catch(e){}toast(`Exported ${data.classes.length} classes and ${data.learners.length} learners`);renderHome()}}
+const validObj=(kind,o)=>{if(!o||typeof o!="object"||typeof o.id!="string"||!o.id)return false;
+  if(kind=="exams")return Array.isArray(o.key)&&Number.isInteger(+o.items)&&+o.items>=1&&+o.items<=100&&[4,5].includes(+o.choices)&&o.key.length==+o.items;
+  if(kind=="results")return Array.isArray(o.answers)&&typeof o.exam=="string"&&typeof o.learner=="string";
+  if(kind=="learners")return typeof o.name=="string"&&typeof o.cls=="string";
+  if(kind=="classes")return typeof o.grade!="object"&&typeof o.section=="string";return true};
 async function importData(file){let j;try{j=JSON.parse(await file.text())}catch(e){toast("That file isn't an Answer Sheet Checker export.");return}
-  if(j.app!=="answer-sheet-checker"){toast("That file isn't an Answer Sheet Checker export.");return}
-  let added=0,updated=0,removed=0,kept=0;
+  if(!j||j.app!=="answer-sheet-checker"){toast("That file isn't an Answer Sheet Checker export.");return}
+  $("ioMsg").innerHTML=`<p class="note">Importing…</p>`;await new Promise(r=>setTimeout(r,30));
+  let added=0,updated=0,removed=0,kept=0,bad=0;const ups=[],dels=[];
+  const set=(kind,o)=>{S[kind].set(o.id,o);S.dead.delete(o.id);touch(kind,o.id);touch("dead",o.id);ups.push([kind,o])};
   // deletions made on the other device win over older copies here
-  for(const[id,t]of Object.entries(j.deleted||{})){const kind=t.kind;const cur=S[kind]?.get(id);if(cur&&(cur.at||0)<=t.at){await del(kind,id);S.dead.set(id,t);removed++}else if(!cur&&!S.dead.has(id))S.dead.set(id,t)}
-  for(const kind of KINDS)for(const o of j[kind]||[]){if(!o||!o.id)continue;const cur=S[kind].get(o.id),gone=S.dead.get(o.id);
+  for(const[id,t]of Object.entries(j.deleted&&typeof j.deleted=="object"?j.deleted:{})){if(!t||!KINDS.includes(t.kind))continue;const kind=t.kind,cur=S[kind].get(id);
+    if(cur&&(cur.at||0)<=t.at){S[kind].delete(id);S.dead.set(id,{kind,at:+t.at||Date.now()});touch(kind,id);touch("dead",id);dels.push([kind,id]);removed++}
+    else if(!cur&&!S.dead.has(id)){S.dead.set(id,{kind,at:+t.at||0});touch("dead",id)}}
+  for(const kind of KINDS)for(const o of Array.isArray(j[kind])?j[kind]:[]){if(!validObj(kind,o)){bad++;continue}const cur=S[kind].get(o.id),gone=S.dead.get(o.id);
     if(gone&&gone.at>=(o.at||0)){kept++;continue}
-    if(!cur){await put(kind,o,true);added++}else if((o.at||0)>(cur.at||0)){await put(kind,o,true);updated++}else kept++}
+    if(!cur){set(kind,o);added++}else if((o.at||0)>(cur.at||0)){set(kind,o);updated++}else kept++}
   if(j.sheet&&typeof j.sheet=="object"){Object.assign(sh,j.sheet);try{localStorage.setItem(SK,JSON.stringify(sh))}catch(e){}for(const[id,k]of Object.entries(SF))$(id).value=sh[k]??""}
-  saveLocal();render();$("ioMsg").innerHTML=`<p class="note">Imported: ${added} new, ${updated} updated${removed?`, ${removed} removed`:""}${kept?`, ${kept} already up to date here`:""}.</p>`}
+  const o=S.cloud?[]:orphans();
+  if(S.cloud){for(const[kind,ob]of ups){try{const{id,...body}=ob;await S.cloud[kind].doc(id).set(body)}catch(e){toast("Could not save to the cloud. Check your connection.");break}}
+    for(const[kind,id]of dels){try{await S.cloud[kind].doc(id).delete()}catch(e){break}}}
+  if(o.length)await delMany(o);else{render();saveLocal()}
+  $("ioMsg").innerHTML=`<p class="note">Imported: ${added} new, ${updated} updated${removed?`, ${removed} removed`:""}${kept?`, ${kept} already up to date here`:""}${bad?`. ${bad} damaged items were skipped`:""}.</p>`}
 
 // ================= Learners =================
 let cur=null,editing=null,sortBy="id";
@@ -559,8 +624,9 @@ $("cCancel").addEventListener("click",()=>{editing=null;$("cCancel").hidden=$("c
 $("cSave").addEventListener("click",()=>{const g=$("cGrade").value.trim(),s=$("cSection").value.trim().toUpperCase();if(!g||!s){toast("Enter the grade and section");return}
   const old=editing&&editing!="new"?S.classes.get(editing):null;const c={...(old||{}),id:old?.id||uid(),grade:g,section:s,sy:$("cSY").value.trim(),start:+$("cStart").value||old?.start||1};
   put("classes",c);cur=c.id;editing=null;$("cCancel").click();toast("Class saved")});
-let delArm=0;$("cDel").addEventListener("click",()=>{const c=S.classes.get(editing);if(!c)return;if(Date.now()-delArm>4000){delArm=Date.now();toast("Tap Delete class again to delete it and its learners");return}
-  learnersOf(c.id).forEach(l=>del("learners",l.id));del("classes",c.id);cur=null;$("cCancel").click()});
+let delArm=0;$("cDel").addEventListener("click",()=>{const c=S.classes.get(editing);if(!c)return;if(Date.now()-delArm>4000){delArm=Date.now();toast("Tap Delete class again to delete it with its learners, exams and scores");return}
+  const ls=new Set(learnersOf(c.id).map(l=>l.id)),xs=new Set([...S.exams.values()].filter(x=>x.cls==c.id).map(x=>x.id));
+  delMany([...resultsWhere(r=>ls.has(r.learner)||xs.has(r.exam)),...[...xs].map(id=>["exams",id]),...[...ls].map(id=>["learners",id]),["classes",c.id]]);cur=null;$("cCancel").click()});
 $("impGo").addEventListener("click",()=>{const c=S.classes.get(cur);if(!c)return;const have=new Set(learnersOf(c.id).map(l=>l.name.toUpperCase().replace(/\s+/g," ")));
   const take=t=>t.split(/\r?\n/).map(s=>s.replace(/\t.*$/,"").trim()).filter(s=>s&&!/^\d+$/.test(s));let id=nextId(c),added=0,skipped=0;
   const ms=take($("impM").value),fs=take($("impF").value);
@@ -572,7 +638,7 @@ $("aGo").addEventListener("click",()=>{const c=S.classes.get(cur);if(!c)return;c
   const lid=+$("aId").value||nextId(c);if(learnersOf(c.id).some(l=>+l.lid===lid)){toast(`ID ${lid} is already used in this class`);return}
   put("learners",{id:uid(),cls:c.id,name,sex:$("aSex").value,lid,zg:$("aZg").value.trim()});["aName","aId","aZg"].forEach(k=>$(k).value="");toast("Learner added")});
 $("lt").addEventListener("click",e=>{const tr=e.target.closest("tr[data-l]");if(!tr)return;const l=S.learners.get(tr.dataset.l);if(!l)return;
-  if(e.target.closest("[data-del]")){if(tr.dataset.arm&&Date.now()-tr.dataset.arm<4000){del("learners",l.id);toast("Removed")}else{tr.dataset.arm=Date.now();toast("Tap Remove again to remove "+l.name)}return}
+  if(e.target.closest("[data-del]")){if(tr.dataset.arm&&Date.now()-tr.dataset.arm<4000){delMany([...resultsWhere(r=>r.learner==l.id),["learners",l.id]]);toast("Removed, with their scores")}else{tr.dataset.arm=Date.now();toast("Tap Remove again to remove "+l.name+" and their scores")}return}
   if(e.target.closest("[data-edit]")){tr.innerHTML=`<td><input type="number" value="${esc(l.lid)}" data-f="lid" aria-label="Learner ID" style="width:5.5em"></td><td><input value="${esc(l.name)}" data-f="name" aria-label="Name"></td><td><input value="${esc(l.zg||"")}" data-f="zg" aria-label="ZipGrade ID" style="width:7em"></td><td style="white-space:nowrap"><select data-f="sex" aria-label="Sex" style="width:auto"><option value="M"${l.sex=="M"?" selected":""}>M</option><option value="F"${l.sex!="M"?" selected":""}>F</option></select><button type="button" class="link" data-save>Save</button></td>`;return}
   if(e.target.closest("[data-save]")){const v=k=>tr.querySelector(`[data-f=${k}]`).value.trim();const lid=+v("lid");if(learnersOf(l.cls).some(x=>x.id!=l.id&&+x.lid===lid)){toast(`ID ${lid} is already used`);return}put("learners",{...l,lid,name:v("name").toUpperCase(),zg:v("zg"),sex:v("sex")})}});
 
@@ -630,7 +696,7 @@ function renderScan(){
   const st=statusOf(x);$("missBox").innerHTML=st.ls.length?`<div class="box"><h2>${st.missing.length?`Not yet scanned: ${st.missing.length}`:"Everyone is accounted for"}</h2><p class="note" style="margin-top:0">${st.done.length} of ${st.ls.length} scanned. This list gets shorter as you scan.</p>${missingHtml(x,st)}</div>`:"";
 }
 function drawKey(x){$("keyGrid").innerHTML=`<div class="kg">${x.key.map((k,i)=>`<div class="kr"><b>${i+1}</b>${Array.from({length:x.choices},(_,j)=>`<button type="button" data-i="${i}" data-j="${j}" aria-pressed="${k===j}" aria-label="Item ${i+1} ${LETS[j]}">${LETS[j]}</button>`).join("")}</div>`).join("")}</div>`}
-$("xSel").addEventListener("change",()=>{curX=$("xSel").value;$("scanOut").innerHTML="";render()});
+$("xSel").addEventListener("change",()=>{curX=$("xSel").value;$("scanOut").innerHTML="";render();const x=S.exams.get(curX);if(x)renderPend(x)});
 const paperN={letter:"short bond",a4:"A4",legal:"long bond"};
 const designOf=x=>({paper:x.paper,items:+x.items,choices:+x.choices,digits:+x.digits,up:+x.up,title:x.title,subject:x.subject,hd:x.hd});
 const designName=d=>`"${d.hd?.title||d.title}" sheets · ${d.items} items · ${LETS.slice(0,d.choices)} · ${d.up} per page · ${paperN[d.paper]||d.paper}`;
@@ -646,7 +712,7 @@ $("xMake").addEventListener("click",()=>{const name=$("xName").value.trim();if(!
 $("xRen").addEventListener("click",()=>{const x=S.exams.get(curX);if(!x)return;const box=$("xInfo");box.innerHTML=`<input id="xRenIn" value="${esc(x.name||x.title)}" aria-label="Exam name"><div class="btns"><button type="button" id="xRenOk">Save name</button></div>`;$("xRenIn").focus();
   $("xRenOk").addEventListener("click",()=>{const v=$("xRenIn").value.trim();if(v)put("exams",{...x,name:v})})});
 let xArm=0;$("xDel").addEventListener("click",()=>{const x=S.exams.get(curX);if(!x)return;if(Date.now()-xArm>4000){xArm=Date.now();toast("Tap Delete exam again to delete it and its scores");return}
-  [...S.results.values()].filter(r=>r.exam==x.id).forEach(r=>del("results",r.id));del("exams",x.id);curX=null});
+  curX=null;delMany([...resultsWhere(r=>r.exam==x.id),["exams",x.id]])});
 $("keyToggle").addEventListener("click",()=>{const g=$("keyGrid");g.hidden=!g.hidden;$("keyToggle").textContent=g.hidden?"Show key":"Hide key";render()});
 $("keyGrid").addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(!b)return;const x=S.exams.get(curX);if(!x)return;const key=[...x.key];const i=+b.dataset.i,j=+b.dataset.j;key[i]=key[i]===j?-1:j;put("exams",{...x,key})});
 // photo -> grayscale
@@ -668,20 +734,37 @@ async function scanFiles(files,mode){
   const log=[];for(const f of files){out.innerHTML=`<p class="note">Reading ${esc(f.name||"photo")}…</p>`;let res;
     try{res=await readPhoto(f,x)}catch(e){out.innerHTML=`<p class="warn">That photo could not be opened.</p>`;continue}
     const{r,c,L}=res;if(!r.ok){out.innerHTML=`<p class="warn">${FAIL[r.err]||FAIL.corners}</p>`;log.push({t:"bad",m:`${f.name||"Photo"}: corner squares not found. Retake it.`});continue}
-    if(mode=="key"){const key=r.answers.map(a=>a>=0?a:-1);put("exams",{...x,key});const miss=key.filter(k=>k<0).length;
-      out.innerHTML=`<p class="note">Answer key read from the photo.${miss?` <span class="warn">${miss} items had no single answer; set them in the key below.</span>`:""} Check it below before scanning learners.</p>`;$("keyGrid").hidden=false;$("keyToggle").textContent="Hide key";render();continue}
-    const st=showResult(x,r,c,L,files.length>1);if(files.length>1&&st)log.push(st)}
-  if(files.length>1){const bad=log.filter(l=>l.t!="ok");out.innerHTML=`<p class="note"><b>${log.filter(l=>l.t=="ok").length} of ${files.length} sheets saved.</b>${bad.length?" Check these:":""}</p>`+bad.map(l=>`<div class="alert ${l.t}">${esc(l.m)}</div>`).join("")}}
+    if(mode=="key"){keyFromScan(x,r.answers.map(a=>a>=0?a:-1));continue}
+    const st=showResult(x,r,c,L,files.length>1);if(files.length>1&&st){log.push(st);if(st.t!="ok")pend.push({x:x.id,r,c,L,m:st.m})}}
+  if(files.length>1){out.innerHTML=`<p class="note"><b>${log.filter(l=>l.t=="ok").length} of ${files.length} sheets saved.</b></p>`;renderPend(x)}}
+// a scanned key sheet: apply at once when nothing would change, otherwise show the differences and ask
+function keyFromScan(x0,key){const out=$("scanOut"),x=S.exams.get(x0.id)||x0,miss=key.filter(k=>k<0).length;
+  const L=k=>k>=0?LETS[k]:"blank",diff=key.map((k,i)=>[i,x.key[i],k]).filter(([,a,b])=>a!==b),had=keyed(x);
+  const nRes=[...S.results.values()].filter(r=>r.exam==x.id).length;
+  const apply=()=>{const cur=S.exams.get(x.id);if(!cur)return;put("exams",{...cur,key});out.innerHTML=`<p class="note">Answer key saved from the photo.${miss?` <span class="warn">${miss} items had no single answer; set them in the key below.</span>`:""} Check it below before scanning learners.</p>`;$("keyGrid").hidden=false;$("keyToggle").textContent="Hide key";render()};
+  if(!diff.length){out.innerHTML=`<p class="note">This key sheet matches your current answer key. Nothing changed.</p>`;return}
+  if(!had&&!nRes){apply();return}
+  const odd=miss>key.length/3?`<p class="warn">${miss} of ${key.length} items have no single answer. This may be a learner's sheet, not the key.</p>`:"";
+  out.innerHTML=`<div class="keycmp"><h2>Use this answer key?</h2>${odd}<p class="note" style="margin-top:0">It differs from your current key on <b>${diff.length}</b> item${diff.length>1?"s":""}.${nRes?` Scores for the <b>${nRes}</b> sheet${nRes>1?"s":""} already scanned will be recalculated.`:""} Nothing has changed yet.</p>
+    <ul>${diff.map(([i,a,b])=>`<li>Item ${i+1}: ${L(a)} → <b>${L(b)}</b></li>`).join("")}</ul>
+    <div class="btns"><button type="button" id="keyUse">Use this key</button><button type="button" class="ghost" id="keyKeep">Keep my current key</button></div></div>`;
+  $("keyUse").addEventListener("click",apply);
+  $("keyKeep").addEventListener("click",()=>{out.innerHTML=`<p class="note">Kept your current answer key. The scanned key sheet was discarded.</p>`})}
+let pend=[];
+// sheets from a batch that need the teacher: pick the learner, or decide on a duplicate
+function renderPend(x){const ps=pend.filter(q=>q.x==x.id),out=$("scanOut");out.querySelector(".pendbox")?.remove();if(!ps.length)return;
+  const d=document.createElement("div");d.className="pendbox";d.innerHTML=`<p class="note" style="margin-bottom:4px"><b>${ps.length} sheet${ps.length>1?"s":""} to review.</b> Tap one to pick the learner or decide which score to keep.</p>`+ps.map(q=>`<div class="alert ${q.m.includes("already scanned")?"dup":"bad"}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><span>${esc(q.m)}</span><button type="button" data-pi="${pend.indexOf(q)}">Review</button></div>`).join("");
+  out.appendChild(d);d.addEventListener("click",e=>{const b=e.target.closest("button[data-pi]");if(!b)return;const q=pend[+b.dataset.pi];if(q)showResult(x,q.r,q.c,q.L,false,q)})}
 function learnersFor(x){return learnersOf(x.cls).sort((a,b)=>(a.sex==b.sex?0:a.sex=="M"?-1:1)||(+a.lid)-(+b.lid))}
 const fmtT=t=>{try{return new Date(t).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}catch(e){return""}};
-function showResult(x,r,c,L,batch){
+function showResult(x,r,c,L,batch,pq){const done=()=>{if(pq){pend=pend.filter(q=>q!==pq);pq=null}};
   const ls=learnersFor(x);let who=r.id!=null?ls.find(l=>+l.lid===r.id):null;const ans=[...r.answers];
   // where else does this ID live?
   const other=!who&&r.id!=null?[...S.learners.values()].find(l=>+l.lid===r.id&&l.cls!==x.cls):null;
   const prevOf=()=>who?S.results.get(x.id+"_"+who.id):null;
   let prev=prevOf(),dup=!!prev,decided=!dup;
   const draw=()=>{const cc=document.createElement("canvas");cc.width=c.width;cc.height=c.height;cc.getContext("2d").drawImage(c,0,0);overlay(cc,L,r,x,ans);return cc};
-  const save=()=>{if(!who)return;const id=x.id+"_"+who.id;put("results",{id,exam:x.id,learner:who.id,lid:who.lid,name:who.name,answers:ans.map(a=>a>=0?a:-1),flags:ans.map(a=>a<0?a:0),score:scoreOf(ans,x.key),n:x.items})};
+  const save=()=>{if(!who)return;done();const id=x.id+"_"+who.id;put("results",{id,exam:x.id,learner:who.id,lid:who.lid,name:who.name,answers:ans.map(a=>a>=0?a:-1),flags:ans.map(a=>a<0?a:0),score:scoreOf(ans,x.key),n:x.items})};
   const out=$("scanOut");
   const paint=(note)=>{const sc=scoreOf(ans,x.key),issues=ans.map((a,i)=>[a,i]).filter(([a])=>a<0),hps=keyed(x)||x.items;
     let alert="";
@@ -699,10 +782,10 @@ function showResult(x,r,c,L,batch){
     $("ovl").appendChild(draw());
     $("whoSel")?.addEventListener("change",e=>{who=ls.find(l=>l.id==e.target.value)||null;if(!who)return;prev=prevOf();dup=!!prev;decided=!dup;if(decided){save();paint("Saved.")}else paint()});
     $("dupNew")?.addEventListener("click",()=>{decided=true;save();paint("Saved, replacing the earlier score.")});
-    $("dupKeep")?.addEventListener("click",()=>{out.innerHTML=`<p class="note">Kept the earlier score for ${esc(who.name)}. This scan was discarded.</p><div class="btns"><button type="button" id="nextGo">Scan next sheet</button></div>`;$("nextGo").addEventListener("click",()=>$("cam").click())});
+    $("dupKeep")?.addEventListener("click",()=>{done();out.innerHTML=`<p class="note">Kept the earlier score for ${esc(who.name)}. This scan was discarded.</p><div class="btns"><button type="button" id="nextGo">Scan next sheet</button></div>`;$("nextGo").addEventListener("click",()=>$("cam").click());renderPend(x)});
     out.querySelectorAll(".fix button").forEach(b=>b.addEventListener("click",()=>{ans[+b.dataset.i]=+b.dataset.j;if(who&&decided){save();paint("Updated and saved.")}else paint()}));
     $("nextGo").addEventListener("click",()=>$("cam").click());
-    renderRecent(x)};
+    renderPend(x);renderRecent(x)};
   let status;
   if(!who)status=r.id!=null?{t:"bad",m:`ID ${r.id}: not part of this section${other?` (${other.name})`:""}. Not saved.`}:{t:"bad",m:"Learner ID unreadable. Not saved."};
   else if(dup){if(batch){status={t:"dup",m:`${who.name}: already scanned (${scoreOf(prev.answers,x.key)}). New scan reads ${scoreOf(ans,x.key)}. Kept the earlier score.`}}}
@@ -748,11 +831,11 @@ function renderResults(){
   const x=S.exams.get(curR);if(!x){$("rBody").innerHTML=`<div class="empty">No exams yet. Scan some sheets first.</div>`;return}
   const ls=learnersFor(x),rs=new Map([...S.results.values()].filter(r=>r.exam==x.id).map(r=>[r.learner,r])),hps=keyed(x)||x.items;
   const sc=ls.filter(l=>rs.has(l.id)).map(l=>scoreOf(rs.get(l.id).answers,x.key)),n=sc.length,mean=n?sc.reduce((a,b)=>a+b,0)/n:0,sd=n?Math.sqrt(sc.reduce((a,b)=>a+(b-mean)**2,0)/n):0;
-  const cnt=Array(x.items).fill(0);for(const r of rs.values())r.answers.forEach((a,i)=>{if(x.key[i]>=0&&a===x.key[i])cnt[i]++});
+  const cnt=Array(x.items).fill(0);for(const l of ls){const r=rs.get(l.id);if(r)r.answers.forEach((a,i)=>{if(x.key[i]>=0&&a===x.key[i])cnt[i]++})}
   const BANDS=[[0,"ANM"],[.05,"VLM"],[.15,"LM"],[.35,"AM"],[.66,"MTM"],[.86,"CAM"],[.96,"M"]];const band=p=>{let b=BANDS[0];for(const z of BANDS)if(p>=z[0]-1e-9)b=z;return b[1]};
   const male=ls.filter(l=>l.sex=="M"),fem=ls.filter(l=>l.sex!="M"),val=l=>rs.has(l.id)?String(scoreOf(rs.get(l.id).answers,x.key)):"";
-  const freq=Array(51).fill(0);sc.forEach(v=>{if(v>=0&&v<=50)freq[v]++});
-  copies={m:Array.from({length:50},(_,i)=>male[i]?val(male[i]):"").join("\n"),f:Array.from({length:50},(_,i)=>fem[i]?val(fem[i]):"").join("\n"),s:Array.from({length:51},(_,i)=>String(freq[50-i])).join("\n"),i:cnt.join("\n")};
+  const top=Math.max(50,x.items),freq=Array(top+1).fill(0);sc.forEach(v=>{if(v>=0&&v<=top)freq[v]++});
+  copies={m:Array.from({length:50},(_,i)=>male[i]?val(male[i]):"").join("\n"),f:Array.from({length:50},(_,i)=>fem[i]?val(fem[i]):"").join("\n"),s:Array.from({length:top+1},(_,i)=>String(freq[top-i])).join("\n"),i:cnt.join("\n")};
   const row=l=>{const r=rs.get(l.id);return`<tr><td class="num">${esc(l.lid)}</td><td>${esc(l.name)}</td><td class="num">${r?`<b>${scoreOf(r.answers,x.key)}</b>`:`<span class="note">not scanned</span>`}</td><td class="num">${r?Math.round(scoreOf(r.answers,x.key)/hps*100)+"%":""}</td></tr>`};
   const cO=S.classes.get(x.cls),secName=cO?cO.section:(x.hd?.cls||""),subj=x.subject||x.hd?.subject||"",today=new Date().toISOString().slice(0,10);
   $("rBody").innerHTML=`<div class="rhead"><p class="note" style="margin:0">${[subj,cO?clsName(cO):x.hd?.cls,cO?.sy?"SY "+cO.sy:"",x.items+" items"].filter(Boolean).map(esc).join(" · ")}</p></div>
@@ -769,7 +852,7 @@ function renderResults(){
     <h2 style="margin-top:20px">Copy into your DepEd files</h2><p class="note" style="margin-top:0">Copy straight from here, or use the Excel file above.</p>
     <div class="copyrow">
     <div class="box"><b>E-Class Record</b><p class="note where">Type ${hps} as the exam's highest possible score (row 15), then paste male at row 18 and female at row 69 of that exam's column.</p><div class="btns"><button type="button" data-cp="m">Copy male</button><button type="button" data-cp="f">Copy female</button></div></div>
-    <div class="box"><b>Test Result SOLVER</b><p class="note where">Paste into the section's f column at row 15 (score 50 at top).</p><div class="btns"><button type="button" data-cp="s">Copy frequencies</button></div></div>
+    <div class="box"><b>Test Result SOLVER</b><p class="note where">Paste into the section's f column at row 15 (score ${top} at top).${top>50?` <span class="warn">This test has more than 50 items, so the list starts at ${top}. Add rows above 50 in your SOLVER sheet first.</span>`:""}</p><div class="btns"><button type="button" data-cp="s">Copy frequencies</button></div></div>
     <div class="box"><b>Item analysis sheet</b><p class="note where">Type ${n} in B4 (test takers), then paste at C6.</p><div class="btns"><button type="button" data-cp="i">Copy correct per item</button></div></div>
     </div>`;
   const fname=ext=>`${(x.name||x.title).replace(/[^\w\- ]+/g,"").trim()} ${(S.classes.get(x.cls)?clsName(S.classes.get(x.cls)):x.hd?.cls||"").replace(/[^\w\- ]+/g," ").trim()}.${ext}`.replace(/\s+/g," ");
@@ -780,7 +863,7 @@ function renderResults(){
     const srow=l=>{const r=rs.get(l.id);return[l.lid,l.name,l.sex,scoreN(l),hps,pct(l),...Array.from({length:x.items},(_,i)=>r&&r.answers[i]>=0?LETS[r.answers[i]]:"")]};
     const scores={name:"Scores",freeze:4,widths:[7,32,5,7,7,7],rows:[[B(title)],[`Scanned ${n} of ${ls.length}. Blank score = not scanned yet. Q columns show each learner's answer.`],[],head,...male.map(srow),...fem.map(srow)]};
     const ecr={name:"ECR",freeze:5,widths:[5,32,8,3,5,32,8],rows:[[B(title)],["Highest possible score (row 15 of the exam column):",hps],["Copy the Score column. Male goes to row 18, female to row 69. Blank = not scanned."],[],[B("No."),B("Male"),B("Score"),"",B("No."),B("Female"),B("Score")],...Array.from({length:50},(_,i)=>[i+1,male[i]?.name||"",male[i]?scoreN(male[i]):"","",i+1,fem[i]?.name||"",fem[i]?scoreN(fem[i]):""])]};
-    const solver={name:"SOLVER",freeze:4,widths:[8,8],rows:[[B(title)],["Copy column B (f) into the section's f column at row 15, score 50 at the top."],[],[B("Score"),B("f")],...Array.from({length:51},(_,i)=>[50-i,freq[50-i]]),[],[B("N"),n],[B("Mean"),n?Math.round(mean*100)/100:""],[B("MPS"),n?Math.round(mean/hps*10000)/100:""],[B("SD"),n?Math.round(sd*100)/100:""]]};
+    const solver={name:"SOLVER",freeze:4,widths:[8,8],rows:[[B(title)],["Copy column B (f) into the section's f column at row 15, score "+top+" at the top."+(top>50?" This test has more than 50 items: add rows above 50 in your SOLVER sheet first.":"")],[],[B("Score"),B("f")],...Array.from({length:top+1},(_,i)=>[top-i,freq[top-i]]),[],[B("N"),n],[B("Mean"),n?Math.round(mean*100)/100:""],[B("MPS"),n?Math.round(mean/hps*10000)/100:""],[B("SD"),n?Math.round(sd*100)/100:""]]};
     const items={name:"Item analysis",freeze:5,widths:[7,6,10,8,10],rows:[[B(title)],[B("Test takers (B4)"),n],["Copy column C (number correct) and paste at C6."],[],[B("Item"),B("Key"),B("Correct"),B("%"),B("Mastery")],...cnt.map((c,i)=>[i+1,x.key[i]>=0?LETS[x.key[i]]:"",c,n?Math.round(c/n*100):"",n?band(c/n):""])]};
     saveFile([subj,secName,x.name||x.title,today].filter(Boolean).map(v=>String(v).replace(/[\\/:*?"<>|]+/g," ").trim()).join(" - ").replace(/\s+/g," ")+".xlsx",xlsx([scores,ecr,solver,items]))};
   $("csvGo").onclick=()=>{const q=v=>/[",\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v;const head=["ID","Name","Sex","Score","Out of",...Array.from({length:x.items},(_,i)=>"Q"+(i+1))];
@@ -795,13 +878,14 @@ $("rBody").addEventListener("click",async e=>{const b=e.target.closest("button[d
 // manual save: write now, read it back to prove it, and ask the browser to keep the data
 $("saveNow").addEventListener("click",async()=>{
   if(S.mode=="cloud"){toast("Everything is saved to your account");return}
-  saveLocal();let ok=false;try{const j=JSON.parse(localStorage.getItem(LS)||"{}");ok=KINDS.every(k=>Object.keys(j[k]||{}).length===S[k].size)}catch(e){}
+  for(const k of[...KINDS,"dead"])for(const id of S[k].keys())touch(k,id);
+  let ok=await idbFlush();if(ok&&IDB.db){try{ok=(await idbAll(IDB.db)).length===[...KINDS,"dead"].reduce((a,k)=>a+S[k].size,0)}catch(e){ok=false}}
   let kept=false;try{kept=await navigator.storage?.persist?.()}catch(e){}
-  if(!ok){toast("Could not save in this browser. Use Export data to keep a copy.");return}
+  if(!ok){saveFailed();toast("Could not save on this device. Use Export data to keep a copy.");return}
   const n=k=>S[k].size;toast(`Saved: ${n("classes")} classes, ${n("learners")} learners, ${n("results")} scanned sheets`);
   if(!kept)$("ioMsg").innerHTML=`<p class="note">Saved. This browser may still clear website data it hasn't used for a while, so export a backup file now and then.</p>`});
 $("ioGo").addEventListener("click",()=>{go("home");$("ioBox").scrollIntoView({block:"center"})});
-$("reloadNow").addEventListener("click",()=>{saveLocal();const u=location.href.split("#")[0].split("?")[0];location.replace(u+"?v="+Date.now()+location.hash)});
+$("reloadNow").addEventListener("click",async()=>{if(!S.cloud)await idbFlush();const u=location.href.split("#")[0].split("?")[0];location.replace(u+"?v="+Date.now()+location.hash)});
 // ================= shell =================
 function statusOf(x){const ls=learnersFor(x),rs=new Set([...S.results.values()].filter(r=>r.exam==x.id).map(r=>r.learner));return{ls,done:ls.filter(l=>rs.has(l.id)),missing:ls.filter(l=>!rs.has(l.id))}}
 function missingHtml(x,st=statusOf(x)){return st.missing.length?`<ul class="miss">${st.missing.map(l=>`<li><span class="who"><span class="lid">${esc(l.lid)}</span> ${esc(l.name)}</span></li>`).join("")}</ul>`:""}
@@ -811,7 +895,12 @@ function gridHtml(cid,xs){const ls=learnersOf(cid).sort((a,b)=>(a.sex==b.sex?0:a
   const cell=(x,l)=>{const id=x.id+"_"+l.id,r=rs.get(id);if(r)return`<td class="gc ok" title="Scanned">${scoreOf(r.answers,x.key)}</td>`;return`<td class="gc no" title="Not scanned">–</td>`};
   let lastSex=null;const body=ls.map(l=>{let h="";if(l.sex!=lastSex){lastSex=l.sex;h=`<tr class="sexrow"><td colspan="${xs.length+1}">${l.sex=="M"?"Male":"Female"}</td></tr>`}return h+`<tr><th scope="row" class="gn">${esc(l.name)}</th>${xs.map(x=>cell(x,l)).join("")}</tr>`}).join("");
   return`<div class="scroll gridwrap"><table class="grid"><thead><tr><th>Learner</th>${xs.map(x=>`<th class="gx" title="${esc(x.name||x.title)}">${esc(x.name||x.title)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div><p class="note">Number = score. <span class="gkey no">–</span> not scanned yet.</p>`}
-function renderHome(){
+function renderBackup(){let t=0;try{t=+localStorage.getItem("asc-last-backup")||0}catch(e){}
+  const days=t?Math.floor((Date.now()-t)/864e5):null,has=S.results.size>0||S.learners.size>0;
+  $("bkLast").textContent=t?`Last backup on this device: ${days==0?"today":days==1?"yesterday":days+" days ago"}.`:has?"No backup made on this device yet.":"";
+  $("bkWarn").innerHTML=has&&S.ready&&S.mode=="local"&&(days==null||days>=7)?`<div class="alert dup" style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin:0 0 16px"><span><b>${days==null?"You haven't made a backup yet.":`Your last backup was ${days} days ago.`}</b> Export your data so a lost or reset phone doesn't lose your scores.</span><button type="button" id="bkGo">Export data now</button></div>`:"";
+  $("bkGo")?.addEventListener("click",()=>exportData())}
+function renderHome(){renderBackup();
   const h=new Date().getHours();$("hello").textContent=(h<12?"Good morning":h<18?"Good afternoon":"Good evening")+", teacher!";
   const xs=[...S.exams.values()];
   if(!xs.length){$("homeEx").innerHTML=`<div class="empty">No exams yet. ${S.classes.size?"Print an answer sheet, or make a new exam on the Scan tab.":"Start by adding a class on the Learners tab."}</div>`;return}
@@ -858,6 +947,8 @@ function render(){renderHome();renderExams();renderLearners();renderSheet();rend
 document.querySelector("nav").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;document.querySelectorAll("nav button").forEach(x=>x.removeAttribute("aria-current"));b.setAttribute("aria-current","page");document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id=="v-"+b.dataset.v));if(location.hash!=="#"+b.dataset.v)history.replaceState(null,"","#"+b.dataset.v);pageTitle()});
 const h0=location.hash.slice(1);if(h0)document.querySelector(`nav button[data-v="${h0}"]`)?.click();
 render();
+// offline: keep a copy of the app on this device (only on the real website, not inside Claude)
+if("serviceWorker" in navigator&&(location.protocol=="https:"||location.hostname=="localhost")&&!window.claude){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
 }
 </script>
 </body>
