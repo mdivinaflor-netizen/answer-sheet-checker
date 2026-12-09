@@ -101,7 +101,7 @@ tr.sexrow td{background:var(--panel);font-weight:700;font-size:14px}
 <button type="button" data-v="scan">Scan</button>
 <button type="button" data-v="results">Results</button>
 </nav>
-<div class="sync"><span id="sync">Connecting…</span><button type="button" id="saveNow">Save</button></div>
+<div class="sync"><span id="sync">Connecting…</span><button type="button" id="saveNow">Save</button><button type="button" class="ghost" id="reloadNow" title="Reload the app to get the latest version">Refresh</button></div>
 </header>
 <main>
 <section class="view on" id="v-learners">
@@ -652,6 +652,7 @@ $("saveNow").addEventListener("click",async()=>{
   if(!ok){toast("Could not save in this browser. Use Export data to keep a copy.");return}
   const n=k=>S[k].size;toast(`Saved: ${n("classes")} classes, ${n("learners")} learners, ${n("results")} scanned sheets`);
   if(!kept)$("ioMsg").innerHTML=`<p class="note">Saved. This browser may still clear website data it hasn't used for a while, so export a backup file now and then.</p>`});
+$("reloadNow").addEventListener("click",()=>{saveLocal();const u=location.href.split("#")[0].split("?")[0];location.replace(u+"?v="+Date.now()+location.hash)});
 // ================= shell =================
 function render(){renderLearners();renderSheet();renderScan();renderResults()}
 document.querySelector("nav").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;document.querySelectorAll("nav button").forEach(x=>x.removeAttribute("aria-current"));b.setAttribute("aria-current","page");document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id=="v-"+b.dataset.v));if(location.hash!=="#"+b.dataset.v)history.replaceState(null,"","#"+b.dataset.v)});
